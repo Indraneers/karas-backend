@@ -21,8 +21,9 @@ import com.twistercambodia.karasbackend.storage.config.MinioConfig;
 import com.twistercambodia.karasbackend.storage.service.StorageService;
 import com.twistercambodia.karasbackend.vehicle.dto.VehicleDto;
 import com.twistercambodia.karasbackend.vehicle.entity.VehicleType;
-import org.h2.tools.Server;
-import org.junit.jupiter.api.BeforeAll;
+import org.hamcrest.Description;
+import org.hamcrest.Matcher;
+import org.hamcrest.TypeSafeMatcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,10 +47,9 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import java.sql.SQLException;
 import java.time.Instant;
 import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -99,11 +99,6 @@ public class SaleControllerTests {
 
     UserDto userDto;
 
-    @BeforeAll
-    public static void init() throws SQLException {
-        Server.createWebServer("-web", "-webAllowOthers", "-webPort", "8082")
-                .start();
-    }
 
     public void setupProducts() throws Exception {
         for (ProductRequestDto productRequestDto : productRequestDtos) {
@@ -328,13 +323,29 @@ public class SaleControllerTests {
         vehicleDto.setId(id);
     }
 
+    private static Matcher<String> instantBetween(Instant from, Instant to) {
+        return new TypeSafeMatcher<>() {
+            @Override
+            protected boolean matchesSafely(String value) {
+                Instant instant = Instant.parse(value);
+                return !instant.isBefore(from.truncatedTo(ChronoUnit.MICROS)) && !instant.isAfter(to);
+            }
+
+            @Override
+            public void describeTo(Description description) {
+                description.appendText("an instant between " + from + " and " + to);
+            }
+        };
+    }
+
     public SaleResponseDto createSaleObject() throws Exception {
         SaleRequestDto saleRequestDto = new SaleRequestDto();
 
         saleRequestDto.setCustomerId(customerDto.getId());
         saleRequestDto.setVehicleId(vehicleDto.getId());
         saleRequestDto.setUserId(userDto.getId());
-        saleRequestDto.setDueAt(Instant.now().toString());
+        // DB timestamps keep microsecond precision
+        saleRequestDto.setDueAt(Instant.now().truncatedTo(ChronoUnit.MICROS).toString());
         saleRequestDto.setDiscount(100); // $1 Discount
         saleRequestDto.setStatus(SaleStatus.PAID);
         saleRequestDto.setPaymentType(PaymentType.BANK);
@@ -364,7 +375,8 @@ public class SaleControllerTests {
         ).andReturn();
 
         SaleResponseDto saleResponseDto = this.modelMapper.map(saleRequestDto, SaleResponseDto.class);
-        saleResponseDto.setCreatedAt(JsonPath.read(mvcResult.getResponse().getContentAsString(), "$.createdAt"));
+        String createdAt = JsonPath.read(mvcResult.getResponse().getContentAsString(), "$.createdAt");
+        saleResponseDto.setCreatedAt(Instant.parse(createdAt).truncatedTo(ChronoUnit.MICROS).toString());
         saleResponseDto.setId(JsonPath.read(mvcResult.getResponse().getContentAsString(), "$.id"));
 
         return saleResponseDto;
@@ -399,11 +411,7 @@ public class SaleControllerTests {
 
         String json = objectMapper.writeValueAsString(saleRequestDto);
 
-        DateTimeFormatter formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-
-        String expectedWithoutSeconds = Instant.now()
-                .toString()
-                .replaceAll("\\d{2}\\.\\d+Z$", "");
+        Instant before = Instant.now();
 
         this.mockMvc.perform(
                 post("/sales")
@@ -417,8 +425,9 @@ public class SaleControllerTests {
                         .value(saleRequestDto.getVehicleId()),
                 MockMvcResultMatchers.jsonPath("$.user.id")
                         .value(saleRequestDto.getUserId()),
+                status().isOk(),
                 MockMvcResultMatchers.jsonPath("$.createdAt")
-                        .value(containsString(expectedWithoutSeconds)),
+                        .value(instantBetween(before, Instant.now().plusSeconds(5))),
                 MockMvcResultMatchers.jsonPath("$.dueAt")
                         .value(saleRequestDto.getDueAt()),
                 MockMvcResultMatchers.jsonPath("$.discount")
@@ -504,10 +513,6 @@ public class SaleControllerTests {
 
         String json = objectMapper.writeValueAsString(saleResponseDto);
 
-        String itemIdOne = saleResponseDto.getItems().get(0).getId();
-
-        String itemIdTwo = saleResponseDto.getItems().get(1).getId();
-
         String saleId = saleResponseDto.getId();
 
         SaleRequestDto updatedSale = this.modelMapper.map(saleResponseDto, SaleRequestDto.class);
@@ -527,12 +532,6 @@ public class SaleControllerTests {
 
         json = objectMapper.writeValueAsString(updatedSale);
 
-        DateTimeFormatter formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
-
-        String expectedWithoutSeconds = Instant.now()
-                .toString()
-                .replaceAll("\\d{2}\\.\\d+Z$", "");
-
         this.mockMvc.perform(
                 put("/sales/" + saleId)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -545,18 +544,21 @@ public class SaleControllerTests {
                         .value(updatedSale.getVehicleId()),
                 MockMvcResultMatchers.jsonPath("$.user.id")
                         .value(updatedSale.getUserId()),
+                status().isOk(),
                 MockMvcResultMatchers.jsonPath("$.createdAt")
-                        .value(startsWith(expectedWithoutSeconds)),
+                        .value(saleResponseDto.getCreatedAt()),
                 MockMvcResultMatchers.jsonPath("$.dueAt")
                         .value(updatedSale.getDueAt()),
                 MockMvcResultMatchers.jsonPath("$.discount")
                         .value(updatedSale.getDiscount()),
-                MockMvcResultMatchers.jsonPath("$.items[0].unit.id")
-                        .value(not(itemIdOne)),
-                MockMvcResultMatchers.jsonPath("$.items[1].unit.id")
-                        .value(updatedSale.getItems().get(1).getUnitId()),
-                MockMvcResultMatchers.jsonPath("$.items[1].unit.id")
-                        .value(not(itemIdTwo)),
+                // old items are replaced, not appended
+                MockMvcResultMatchers.jsonPath("$.items", hasSize(updatedSale.getItems().size())),
+                MockMvcResultMatchers.jsonPath("$.items[*].unit.id")
+                        .value(containsInAnyOrder(
+                                updatedSale.getItems().stream().map(ItemRequestDto::getUnitId).toArray()
+                        )),
+                MockMvcResultMatchers.jsonPath("$.items[*].quantity")
+                        .value(everyItem(is(3))),
                 MockMvcResultMatchers.jsonPath("$.status")
                         .value(updatedSale.getStatus().toString()),
                 MockMvcResultMatchers.jsonPath("$.paymentType")
@@ -591,7 +593,7 @@ public class SaleControllerTests {
     }
 
     @Test
-    public void deleteSale_shouldDeleteSale_status400() throws Exception {
+    public void deleteSale_shouldDeleteSale_status200() throws Exception {
         SaleResponseDto saleResponseDto = createSaleObject();
         String id = saleResponseDto.getId();
 
@@ -599,7 +601,7 @@ public class SaleControllerTests {
                 delete("/sales/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        );
+        ).andExpect(status().isOk());
 
         this.mockMvc.perform(
                 get("/sales/" + id)

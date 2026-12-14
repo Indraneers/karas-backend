@@ -95,7 +95,7 @@ public class AuthControllerTests {
                 post("/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
-        );
+        ).andExpect(status().isOk());
 
         this.mockMvc.perform(
                         post("/users")

@@ -19,8 +19,6 @@ import com.twistercambodia.karasbackend.storage.config.MinioConfig;
 import com.twistercambodia.karasbackend.storage.service.StorageService;
 import com.twistercambodia.karasbackend.vehicle.dto.VehicleDto;
 import com.twistercambodia.karasbackend.vehicle.entity.VehicleType;
-import org.h2.tools.Server;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,7 +40,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -88,11 +85,6 @@ public class SaleInventoryIntegrationTest {
 
     UserDto userDto;
 
-    @BeforeAll
-    public static void init() throws SQLException {
-        Server.createWebServer("-web", "-webAllowOthers", "-webPort", "8085")
-                .start();
-    }
 
     public void setupProducts(ProductRequestDto requestProductRequestDto) throws Exception {
         String json = objectMapper.writeValueAsString(requestProductRequestDto);
@@ -445,7 +437,7 @@ public class SaleInventoryIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        );
+        ).andExpect(status().isOk());
 
         this.mockMvc.perform(
                 get("/units/" + unitRequestDtos.get(0).getId())
@@ -520,7 +512,7 @@ public class SaleInventoryIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        );
+        ).andExpect(status().isOk());
 
         this.mockMvc.perform(
                 get("/units/" + unitRequestDtos.get(0).getId())
@@ -587,7 +579,7 @@ public class SaleInventoryIntegrationTest {
         this.mockMvc.perform(
                 delete("/sales/" + saleId)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        );
+        ).andExpect(status().isOk());
 
         this.mockMvc.perform(
                 get("/units/" + unitRequestDtos.get(0).getId())
