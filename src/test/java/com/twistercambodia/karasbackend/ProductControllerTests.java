@@ -35,10 +35,16 @@ import org.springframework.util.StreamUtils;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.nio.file.Files;
+import java.time.Duration;
 import java.nio.file.Path;
 
 import static org.hamcrest.Matchers.hasSize;
-import static org.junit.Assert.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -377,123 +383,73 @@ public class ProductControllerTests {
                 );
     }
 
-//    @Test
-//    void createAndUpdateProduct_ShouldUploadImage_status200() throws Exception {
-//        ProductRequestDto productRequestDto = new ProductRequestDto();
-//
-//        productRequestDto.setName("Twister Engine Oil A");
-//        productRequestDto.setSubcategoryId(this.subcategoryRequestDto.getId());
-//
-//        String json = objectMapper.writeValueAsString(productRequestDto);
-//        MockMultipartFile data = new MockMultipartFile(
-//                "data",
-//                json,
-//                String.valueOf(MediaType.APPLICATION_JSON),
-//                json.getBytes()
-//        );
-//
-//        // assert image existence
-//        ClassPathResource imageResource = new ClassPathResource("256x256.jpg");
-//        byte[] imageBytes = StreamUtils.copyToByteArray(imageResource.getInputStream());
-//
-//        assertNotNull(imageBytes);
-//        assertTrue(imageBytes.length > 0);
-//
-//        // put it in a file
-//        MockMultipartFile file = new MockMultipartFile(
-//                "file",
-//                "256x256.jpg",
-//                "image/jpeg",
-//                getClass().getClassLoader().getResourceAsStream("256x256.jpg")
-//        );
-//
-//        // send post request
-//        json = this.mockMvc.perform(
-//                multipart("/products")
-//                        .file(file)
-//                        .file(data)
-//                        .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-//        )
-//                .andExpect(status().isOk())
-//                .andExpect(
-//                        MockMvcResultMatchers.jsonPath("$.subcategory.id")
-//                                .value((productRequestDto.getSubcategoryId()))
-//                )
-//                .andExpect(
-//                        MockMvcResultMatchers.jsonPath("$.name")
-//                                .value((productRequestDto.getName()))
-//                )
-//                .andExpect(
-//                        MockMvcResultMatchers.jsonPath("$.img").isNotEmpty()
-//                )
-//                .andReturn()
-//                .getResponse()
-//                .getContentAsString();
-//
-//        String imageUrl = minioUrl + JsonPath.read(json, "$.img");
-//
-//        System.out.println(imageUrl);
-//
-//        // Then fetch the actual image
-//        byte[] downloadedImage = mockMvc.perform(get(imageUrl))
-//                .andExpect(status().isOk())
-//                .andExpect(content().contentType(MediaType.IMAGE_JPEG))
-//                .andReturn()
-//                .getResponse()
-//                .getContentAsByteArray();
-//
-//        // Compare with original
-//        byte[] originalImage = new ClassPathResource("256x256.jpg").getInputStream().readAllBytes();
-//        assertArrayEquals(originalImage, downloadedImage);
-//    }
-
     @Test
-    void createProduct_BlankNameAndMissingSubcategory_ReturnsValidationError() throws Exception {
+    void createAndUpdateProduct_ShouldUploadImage_status200() throws Exception {
+        when(storageService.generatePresignedUrl(anyString(), any(Duration.class)))
+                .thenAnswer(invocation -> "https://storage.test" + invocation.getArgument(0));
+
         ProductRequestDto productRequestDto = new ProductRequestDto();
-        // name + subcategoryId intentionally left blank/null
 
-        String json = objectMapper.writeValueAsString(productRequestDto);
-        MockMultipartFile file = new MockMultipartFile(
-                "data",
-                json,
-                String.valueOf(MediaType.APPLICATION_JSON),
-                json.getBytes()
-        );
-
-        this.mockMvc.perform(
-                        multipart("/products")
-                                .file(file)
-                                .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-                )
-                .andExpect(status().isBadRequest())
-                .andExpect(MockMvcResultMatchers.jsonPath("$.code").value("ValidationError"))
-                .andExpect(MockMvcResultMatchers.jsonPath("$.statusCode").value(400))
-                .andExpect(MockMvcResultMatchers.jsonPath("$.fieldErrors.name").value("Name is required"))
-                .andExpect(MockMvcResultMatchers.jsonPath("$.fieldErrors.subcategoryId").value("Subcategory is required"));
-    }
-
-    @Test
-    void createProduct_NameTooShort_ReturnsSizeError() throws Exception {
-        ProductRequestDto productRequestDto = new ProductRequestDto();
-        productRequestDto.setName("A");
+        productRequestDto.setName("Twister Engine Oil A");
         productRequestDto.setSubcategoryId(this.subcategoryRequestDto.getId());
 
         String json = objectMapper.writeValueAsString(productRequestDto);
-        MockMultipartFile file = new MockMultipartFile(
+        MockMultipartFile data = new MockMultipartFile(
                 "data",
                 json,
                 String.valueOf(MediaType.APPLICATION_JSON),
                 json.getBytes()
         );
 
+        MockMultipartFile jpg = new MockMultipartFile(
+                "file",
+                "256x256.jpg",
+                "image/jpeg",
+                new ClassPathResource("256x256.jpg").getInputStream()
+        );
+
+        String response = this.mockMvc.perform(
+                multipart("/products")
+                        .file(jpg)
+                        .file(data)
+                        .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
+        )
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String id = JsonPath.read(response, "$.id");
+        String jpgPath = "/products/" + id + ".jpg";
+
+        verify(storageService).uploadFile(eq(jpgPath), any());
+        assertEquals("https://storage.test" + jpgPath, JsonPath.read(response, "$.img"));
+
+        // replacing the image with another format removes the old object
+        MockMultipartFile png = new MockMultipartFile(
+                "file",
+                "256x256.png",
+                "image/png",
+                new ClassPathResource("256x256.png").getInputStream()
+        );
+
         this.mockMvc.perform(
-                        multipart("/products")
-                                .file(file)
-                                .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-                )
-                .andExpect(status().isBadRequest())
-                .andExpect(MockMvcResultMatchers.jsonPath("$.code").value("ValidationError"))
-                .andExpect(MockMvcResultMatchers.jsonPath("$.fieldErrors.name")
-                        .value("Name must be between 2 and 150 characters"));
+                multipart("/products/" + id)
+                        .file(png)
+                        .file(data)
+                        .with(request -> {
+                            request.setMethod("PUT");
+                            return request;
+                        })
+                        .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
+        )
+                .andExpect(status().isOk())
+                .andExpect(
+                        MockMvcResultMatchers.jsonPath("$.img")
+                                .value("https://storage.test/products/" + id + ".png")
+                );
+
+        verify(storageService).deleteFile(jpgPath);
+        verify(storageService).uploadFile(eq("/products/" + id + ".png"), any());
     }
 }

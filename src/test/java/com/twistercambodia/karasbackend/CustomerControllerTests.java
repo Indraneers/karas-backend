@@ -156,7 +156,7 @@ public class CustomerControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        );
+        ).andExpect(status().isOk());
 
         this.mockMvc.perform(
                         post("/customers")

@@ -41,13 +41,13 @@ public class VehicleController {
     }
 
     private static String getVehicleResourceName(Vehicle vehicle) {
+        String plateNumber = vehicle.getPlateNumber();
         return vehicle.getMakeAndModel()
                 +
                 (
-                        vehicle.getPlateNumber().isEmpty()
-                                ?
-                                (" (" + vehicle.getPlateNumber() + ')')
-                                : ""
+                        plateNumber == null || plateNumber.isEmpty()
+                                ? ""
+                                : (" (" + plateNumber + ')')
                 );
 
     }

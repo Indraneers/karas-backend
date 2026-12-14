@@ -10,8 +10,6 @@ import com.twistercambodia.karasbackend.inventory.dto.*;
 import com.twistercambodia.karasbackend.inventory.enums.StockUpdate;
 import com.twistercambodia.karasbackend.storage.config.MinioConfig;
 import com.twistercambodia.karasbackend.storage.service.StorageService;
-import org.h2.tools.Server;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,7 +31,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -75,11 +72,6 @@ public class RestockUnitIntegrationTest {
 
     UserDto userDto;
 
-    @BeforeAll
-    public static void init() throws SQLException {
-        Server.createWebServer("-web", "-webAllowOthers", "-webPort", "8084")
-                .start();
-    }
 
     public void setupProducts(ProductRequestDto requestProductRequestDto) throws Exception {
         String json = objectMapper.writeValueAsString(requestProductRequestDto);
@@ -272,7 +264,7 @@ public class RestockUnitIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        );
+        ).andExpect(status().isOk());
 
         this.mockMvc.perform(
                 get("/units/" + unitRequestDtos.get(0).getId())
@@ -323,7 +315,7 @@ public class RestockUnitIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        );
+        ).andExpect(status().isOk());
 
         itemOne.setQuantity(250);
         itemOne.setStatus(StockUpdate.DEDUCT);
@@ -343,7 +335,7 @@ public class RestockUnitIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        );
+        ).andExpect(status().isOk());
 
         this.mockMvc.perform(
                 get("/units/" + unitRequestDtos.get(0).getId())
@@ -394,7 +386,7 @@ public class RestockUnitIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        );
+        ).andExpect(status().isOk());
 
         itemOne.setQuantity(250);
         itemOne.setStatus(StockUpdate.RESTOCK);
@@ -414,7 +406,7 @@ public class RestockUnitIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        );
+        ).andExpect(status().isOk());
 
         this.mockMvc.perform(
                 get("/units/" + unitRequestDtos.get(0).getId())
