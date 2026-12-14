@@ -157,6 +157,11 @@ public class SaleService {
 
         sale.getItems().addAll(items);
 
+        // the last service was removed in the edit: drop the maintenance (orphanRemoval deletes it)
+        if (saleRequestDto.getMaintenance() == null && sale.getMaintenance() != null) {
+            sale.setMaintenance(null);
+        }
+
         Sale saleResult = this.saleRepository.save(sale);
 
         if (saleRequestDto.getMaintenance() != null) {

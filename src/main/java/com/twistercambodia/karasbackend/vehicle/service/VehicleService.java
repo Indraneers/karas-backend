@@ -51,6 +51,7 @@ public class VehicleService {
     public Vehicle create(VehicleDto vehicleDto) {
         vehicleDto.setId(null);
         Vehicle vehicle = convertToVehicle(vehicleDto);
+        vehicle.setPlateNumber(normalizePlate(vehicleDto.getPlateNumber()));
         Customer customer = this.customerService.findByIdOrThrowError(vehicleDto.getCustomer().getId());
         vehicle.setCustomer(customer);
         return this.vehicleRepository.save(vehicle);
@@ -64,7 +65,7 @@ public class VehicleService {
         vehicle.setEngineNo(vehicleDto.getEngineNo());
         vehicle.setMileage(vehicleDto.getMileage());
         vehicle.setNote(vehicleDto.getNote());
-        vehicle.setPlateNumber(vehicleDto.getPlateNumber());
+        vehicle.setPlateNumber(normalizePlate(vehicleDto.getPlateNumber()));
         vehicle.setMakeAndModel(vehicleDto.getMakeAndModel());
         vehicle.setCustomer(customer);
         vehicle.setVehicleType(vehicleDto.getVehicleType());
@@ -93,5 +94,12 @@ public class VehicleService {
                 .stream()
                 .map((v) -> this.modelMapper.map(v, VehicleDto.class))
                 .collect(Collectors.toList());
+    }
+
+    /** No plate is stored as null: the column is unique, and many walk-ins have none. */
+    static String normalizePlate(String plate) {
+        if (plate == null) return null;
+        String p = plate.trim().toUpperCase();
+        return p.isEmpty() || p.equals("-") ? null : p;
     }
 }

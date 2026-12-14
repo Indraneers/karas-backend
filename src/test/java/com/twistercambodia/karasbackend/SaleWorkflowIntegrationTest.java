@@ -333,6 +333,27 @@ public class SaleWorkflowIntegrationTest {
     }
 
     @Test
+    public void updateSale_removingLastService_dropsMaintenance_status200() throws Exception {
+        SaleRequestDto request = saleRequest(item(oilUnitId, 1));
+        request.setMaintenance(maintenance(70000, service(tireServiceId, 500)));
+        String saleId = createSale(request);
+
+        SaleRequestDto edit = saleRequest(item(oilUnitId, 1));
+        perform(put("/sales/" + saleId).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(edit)))
+                .andExpect(status().isOk());
+        perform(get("/sales/" + saleId)).andExpect(jsonPath("$.maintenance").doesNotExist());
+    }
+
+    @Test
+    public void createVehicle_manyWithoutPlate_status200() throws Exception {
+        CustomerDto owner = new CustomerDto();
+        owner.setId(customerId);
+        createVehicle(owner, "Walk-in one", "-");
+        createVehicle(owner, "Walk-in two", "");
+        createVehicle(owner, "Walk-in three", " - ");
+    }
+
+    @Test
     public void createSale_negativeMileage_status400() throws Exception {
         SaleRequestDto request = saleRequest(item(oilUnitId, 1));
         request.setMileage(-1);
