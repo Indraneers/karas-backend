@@ -156,9 +156,9 @@ public class SaleService {
 
         if (saleRequestDto.getMaintenance() != null) {
             Maintenance maintenance;
-            sale.getMaintenance().setVehicle(vehicle);
             saleRequestDto.getMaintenance().setVehicleId(vehicle.getId());
             if (sale.getMaintenance() != null) {
+                sale.getMaintenance().setVehicle(vehicle);
                 maintenance = this.maintenanceService.update(
                         sale.getMaintenance().getId(),
                         saleRequestDto.getMaintenance()
