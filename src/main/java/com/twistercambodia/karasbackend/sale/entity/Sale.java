@@ -162,7 +162,8 @@ public class Sale {
     @PrePersist
     protected void onCreate() {
         // the database keeps microseconds; don't hand back a value it can't store
-        createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        if (createdAt == null) createdAt = Instant.now();
+        createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);
         updatedAt = Instant.now();
     }
 

@@ -11,6 +11,8 @@ import java.util.stream.Collectors;
 public class SaleRequestDto {
     private String id;
     private String dueAt;
+    // when the sale happened; blank means now (back-entering paper receipts)
+    private String createdAt;
     private int discount;
     private List<ItemRequestDto> items;
     private MaintenanceDto maintenance;
@@ -53,6 +55,14 @@ public class SaleRequestDto {
 
     public void setId(String id) {
         this.id = id;
+    }
+
+    public String getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(String createdAt) {
+        this.createdAt = createdAt;
     }
 
     public String getDueAt() {

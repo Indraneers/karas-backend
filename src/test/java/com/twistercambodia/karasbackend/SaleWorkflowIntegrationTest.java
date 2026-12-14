@@ -313,6 +313,26 @@ public class SaleWorkflowIntegrationTest {
     }
 
     @Test
+    public void createSale_withIssuedDate_keepsItAndRejectsFuture_status200() throws Exception {
+        String issued = "2026-03-01T03:00:00Z";
+        SaleRequestDto backdated = saleRequest(item(oilUnitId, 1));
+        backdated.setCreatedAt(issued);
+        String id = createSale(backdated);
+        perform(get("/sales/" + id)).andExpect(jsonPath("$.createdAt").value(org.hamcrest.Matchers.startsWith("2026-03-01T03:00")));
+
+        // editing without a date keeps the issued one
+        SaleRequestDto edit = saleRequest(item(oilUnitId, 2));
+        perform(put("/sales/" + id).contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(edit)))
+                .andExpect(status().isOk());
+        perform(get("/sales/" + id)).andExpect(jsonPath("$.createdAt").value(org.hamcrest.Matchers.startsWith("2026-03-01T03:00")));
+
+        SaleRequestDto future = saleRequest(item(oilUnitId, 1));
+        future.setCreatedAt(Instant.now().plusSeconds(86400).toString());
+        perform(post("/sales").contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(future)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     public void createSale_negativeMileage_status400() throws Exception {
         SaleRequestDto request = saleRequest(item(oilUnitId, 1));
         request.setMileage(-1);

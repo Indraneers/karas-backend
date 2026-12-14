@@ -90,7 +90,7 @@ public class SaleService {
         sale.setUser(user);
         sale.setCustomer(customer);
         sale.setVehicle(vehicle);
-        sale.setCreatedAt(Instant.now());
+        sale.setCreatedAt(issuedAt(saleRequestDto, Instant.now()));
         applyMileageAndPayment(sale, vehicle, saleRequestDto);
 
         List<Item> items = new ArrayList<>();
@@ -136,6 +136,7 @@ public class SaleService {
         sale.setDiscount(saleRequestDto.getDiscount());
         sale.setStatus(saleRequestDto.getStatus());
         sale.setPaymentType(saleRequestDto.getPaymentType());
+        sale.setCreatedAt(issuedAt(saleRequestDto, sale.getCreatedAt()));
         applyMileageAndPayment(sale, vehicle, saleRequestDto);
 
         unitService.batchStockUpdate(sale.getItems(), StockUpdate.RESTOCK);
@@ -203,6 +204,22 @@ public class SaleService {
      * current mileage forward (never backward, so editing an old sale
      * can't rewind it). Paid amount only means something while on HOLD.
      */
+    /** The requested issue time, or the fallback when none was sent. Never in the future. */
+    private Instant issuedAt(SaleRequestDto dto, Instant fallback) {
+        String raw = dto.getCreatedAt();
+        if (raw == null || raw.isBlank()) return fallback;
+        Instant at;
+        try {
+            at = Instant.parse(raw);
+        } catch (Exception e) {
+            throw new BadRequestException("Invalid sale date");
+        }
+        if (at.isAfter(Instant.now().plusSeconds(300))) {
+            throw new BadRequestException("Sale date cannot be in the future");
+        }
+        return at;
+    }
+
     private void applyMileageAndPayment(Sale sale, Vehicle vehicle, SaleRequestDto dto) {
         Integer mileage = dto.getMileage();
         if (mileage != null && mileage < 0) {
