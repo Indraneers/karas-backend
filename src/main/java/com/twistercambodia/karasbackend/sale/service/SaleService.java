@@ -209,8 +209,21 @@ public class SaleService {
             throw new BadRequestException("Mileage cannot be negative");
         }
         sale.setMileage(mileage);
-        if (mileage != null && mileage > vehicle.getMileage()) {
-            vehicle.setMileage(mileage);
+        // The vehicle's km is the reading on its newest sale that has one, so a
+        // typo is fixed by editing that sale (no upward-only ratchet). Editing an
+        // older sale leaves the current km alone.
+        Long selfId = sale.getId() == null ? -1L : sale.getId();
+        var newestOther = saleRepository
+                .findFirstByVehicleIdAndMileageIsNotNullAndIdNotOrderByCreatedAtDesc(vehicle.getId(), selfId);
+        boolean isNewest = newestOther.isEmpty()
+                || sale.getCreatedAt() == null
+                || sale.getCreatedAt().isAfter(newestOther.get().getCreatedAt());
+        if (isNewest) {
+            if (mileage != null) {
+                vehicle.setMileage(mileage);
+            } else if (newestOther.isPresent()) {
+                vehicle.setMileage(newestOther.get().getMileage());
+            }
         }
         if (dto.getPaidAmount() < 0) {
             throw new BadRequestException("Paid amount cannot be negative");

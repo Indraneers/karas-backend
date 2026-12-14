@@ -251,7 +251,7 @@ public class SaleWorkflowIntegrationTest {
     }
 
     @Test
-    public void createSale_withMileage_shouldLogItAndMoveVehicleForward_status200() throws Exception {
+    public void createSale_withMileage_newestReadingSetsVehicleKm_status200() throws Exception {
         SaleRequestDto request = saleRequest(item(oilUnitId, 1));
         request.setMileage(68000);
         String saleId = createSale(request);
@@ -262,12 +262,34 @@ public class SaleWorkflowIntegrationTest {
         perform(get("/vehicles/" + vehicleId))
                 .andExpect(jsonPath("$.mileage").value(68000));
 
-        // an older reading is logged on its sale but never rewinds the vehicle
-        SaleRequestDto older = saleRequest(item(oilUnitId, 1));
-        older.setMileage(60000);
-        String olderId = createSale(older);
-        perform(get("/sales/" + olderId)).andExpect(jsonPath("$.mileage").value(60000));
-        perform(get("/vehicles/" + vehicleId)).andExpect(jsonPath("$.mileage").value(68000));
+        // the newest sale's reading wins, even if lower (odometer swap, earlier typo);
+        // the UI warns, the server records what the cashier typed
+        SaleRequestDto lower = saleRequest(item(oilUnitId, 1));
+        lower.setMileage(60000);
+        String lowerId = createSale(lower);
+        perform(get("/sales/" + lowerId)).andExpect(jsonPath("$.mileage").value(60000));
+        perform(get("/vehicles/" + vehicleId)).andExpect(jsonPath("$.mileage").value(60000));
+
+        // a sale without a reading leaves the km alone
+        createSale(saleRequest(item(oilUnitId, 1)));
+        perform(get("/vehicles/" + vehicleId)).andExpect(jsonPath("$.mileage").value(60000));
+    }
+
+    @Test
+    public void mileageTypo_canBeCorrectedByEditingNewestSale_status200() throws Exception {
+        SaleRequestDto first = saleRequest(item(oilUnitId, 1));
+        first.setMileage(70000);
+        createSale(first);
+
+        SaleRequestDto typo = saleRequest(item(oilUnitId, 1));
+        typo.setMileage(710000);
+        String typoId = createSale(typo);
+        perform(get("/vehicles/" + vehicleId)).andExpect(jsonPath("$.mileage").value(710000));
+
+        typo.setMileage(71000);
+        perform(put("/sales/" + typoId).contentType("application/json").content(objectMapper.writeValueAsString(typo)))
+                .andExpect(status().isOk());
+        perform(get("/vehicles/" + vehicleId)).andExpect(jsonPath("$.mileage").value(71000));
     }
 
     @Test
@@ -369,6 +391,46 @@ public class SaleWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.content[*].id").value(contains(heldId)));
 
         perform(get("/sales?page=0&status=HOLD&paymentType=BANK"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+    }
+
+    @Test
+    public void getSales_searchByNamePlatePhoneAndInvoice_status200() throws Exception {
+        CustomerDto other = new CustomerDto();
+        other.setName("Denys Baraja");
+        other.setContact("012 345 678");
+        String otherId = postJson("/customers", other);
+        other.setId(otherId);
+        String otherVehicle = createVehicle(other, "Honda Dream", "PP-3585");
+
+        String mine = createSale(saleRequest(item(oilUnitId, 1)));
+        SaleRequestDto theirs = saleRequest(item(oilUnitId, 1));
+        theirs.setCustomerId(otherId);
+        theirs.setVehicleId(otherVehicle);
+        String theirId = createSale(theirs);
+        String digits = theirId.replaceAll("\\D", "").replaceFirst("^0+", "");
+
+        String[] hitsTheirs = {
+                "Denys Baraja", "denys", "baraja dream", "PP-3585", "pp3585", "3585",
+                "012345678", "012-345", theirId, theirId.toLowerCase(), "gr" + digits
+        };
+        for (String q : hitsTheirs) {
+            perform(get("/sales").param("page", "0").param("q", q))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[*].id").value(hasItem(theirId)))
+                    .andExpect(jsonPath("$.content[*].id").value(not(hasItem(mine))));
+        }
+
+        perform(get("/sales").param("page", "0").param("q", "dara camry"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id").value(contains(mine)));
+
+        perform(get("/sales").param("page", "0").param("q", "denys camry"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content").isEmpty());
+
+        perform(get("/sales").param("page", "0").param("q", "100%_"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isEmpty());
     }

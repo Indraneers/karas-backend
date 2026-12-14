@@ -1,5 +1,10 @@
 package com.twistercambodia.karasbackend.sale.specification;
 
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
+import java.util.List;
 import com.twistercambodia.karasbackend.sale.dto.SaleFilter;
 import com.twistercambodia.karasbackend.sale.entity.PaymentType;
 import com.twistercambodia.karasbackend.sale.entity.Sale;
@@ -34,23 +39,70 @@ public class SaleSpecification {
                 .and(matchesQuery(saleFilter.getQ()));
     }
 
+    /**
+     * Free-text search used by the sales list and the POS. Every word must match
+     * somewhere (customer name/phone, vehicle model/plate, invoice number), so
+     * "dara 2A" narrows instead of widening. Plates and phones are compared with
+     * spaces and dashes removed; "GR-00000207", "00000207" and "207" all find sale 207.
+     * Left joins keep sales without a customer or vehicle searchable by invoice.
+     */
     private static Specification<Sale> matchesQuery(String q) {
         return (root, query, cb) -> {
             if (q == null || q.isBlank()) {
                 return cb.conjunction();
             }
 
-            String like = "%" + q.trim().toLowerCase() + "%";
+            var customer = root.join(CUSTOMER, jakarta.persistence.criteria.JoinType.LEFT);
+            var vehicle = root.join(VEHICLE, jakarta.persistence.criteria.JoinType.LEFT);
 
-            var predicate = cb.or(
-                    cb.like(cb.lower(root.get(CUSTOMER).get(NAME)), like),
-                    cb.like(cb.lower(root.get(VEHICLE).get(MAKEANDMODEL)), like),
-                    cb.like(cb.lower(root.get(VEHICLE).get(PLATENUMBER)), like),
-                    cb.like(cb.lower(root.get(ID).as(String.class)), like)
-            );
+            var plate = compact(cb, cb.lower(vehicle.get(PLATENUMBER)));
+            var contact = compact(cb, cb.lower(customer.get("contact")));
 
-            return predicate;
+            List<Predicate> all = new ArrayList<>();
+            for (String raw : q.trim().toLowerCase().split("\\s+")) {
+                String like = "%" + escape(raw) + "%";
+                String compactLike = "%" + escape(raw.replace("-", "")) + "%";
+
+                Long invoice = invoiceNumber(raw);
+                if (invoice != null && raw.startsWith("gr")) {
+                    // Explicit invoice number: don't also match plates/phones.
+                    all.add(cb.equal(root.get(ID), invoice));
+                    continue;
+                }
+
+                List<Predicate> any = new ArrayList<>();
+                any.add(cb.like(cb.lower(customer.get(NAME)), like, '\\'));
+                any.add(cb.like(cb.lower(vehicle.get(MAKEANDMODEL)), like, '\\'));
+                any.add(cb.like(plate, compactLike, '\\'));
+                any.add(cb.like(contact, compactLike, '\\'));
+
+                if (invoice != null) {
+                    any.add(cb.equal(root.get(ID), invoice));
+                }
+                all.add(cb.or(any.toArray(new Predicate[0])));
+            }
+            return cb.and(all.toArray(new Predicate[0]));
         };
+    }
+
+    private static Expression<String> compact(CriteriaBuilder cb, Expression<String> e) {
+        Expression<String> noDash = cb.function("replace", String.class, e, cb.literal("-"), cb.literal(""));
+        return cb.function("replace", String.class, noDash, cb.literal(" "), cb.literal(""));
+    }
+
+    private static String escape(String s) {
+        return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
+    /** "gr-00000207" / "gr00000207" / "00000207" / "207" -> 207; anything else -> null. */
+    static Long invoiceNumber(String token) {
+        String t = token.toLowerCase().replaceFirst("^gr-?", "");
+        if (!t.matches("\\d{1,12}")) return null;
+        try {
+            return Long.parseLong(t);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private static Specification<Sale> hasCreatedAtGreaterThan(Instant createdAtFrom) {
