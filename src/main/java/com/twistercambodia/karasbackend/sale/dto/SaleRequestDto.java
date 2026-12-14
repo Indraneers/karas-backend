@@ -13,6 +13,7 @@ public class SaleRequestDto {
     private String dueAt;
     // when the sale happened; blank means now (back-entering paper receipts)
     private String createdAt;
+    private String requestId;
     private int discount;
     private List<ItemRequestDto> items;
     private MaintenanceDto maintenance;
@@ -55,6 +56,14 @@ public class SaleRequestDto {
 
     public void setId(String id) {
         this.id = id;
+    }
+
+    public String getRequestId() {
+        return requestId;
+    }
+
+    public void setRequestId(String requestId) {
+        this.requestId = requestId;
     }
 
     public String getCreatedAt() {

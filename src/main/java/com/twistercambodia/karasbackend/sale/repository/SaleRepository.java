@@ -18,6 +18,8 @@ import java.util.List;
 public interface SaleRepository extends CrudRepository<Sale, Long>, JpaSpecificationExecutor<Sale> {
     Page<Sale> findAll(Specification<Sale> specification, Pageable pageable);
 
+    java.util.Optional<Sale> findByRequestId(String requestId);
+
     /** Newest other sale of this vehicle that carries an odometer reading. */
     java.util.Optional<Sale> findFirstByVehicleIdAndMileageIsNotNullAndIdNotOrderByCreatedAtDesc(String vehicleId, Long excludeSaleId);
 

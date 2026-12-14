@@ -4,9 +4,9 @@ import com.twistercambodia.karasbackend.sale.entity.Item;
 
 public class    ItemRequestDto {
     private String id;
-    private int price;
+    private double price;
     private int quantity;
-    private int discount;
+    private double discount;
     private String unitId;
     private String serviceId;
 
@@ -28,11 +28,11 @@ public class    ItemRequestDto {
         this.id = id;
     }
 
-    public int getPrice() {
+    public double getPrice() {
         return price;
     }
 
-    public void setPrice(int price) {
+    public void setPrice(double price) {
         this.price = price;
     }
 
@@ -44,11 +44,11 @@ public class    ItemRequestDto {
         this.quantity = quantity;
     }
 
-    public int getDiscount() {
+    public double getDiscount() {
         return discount;
     }
 
-    public void setDiscount(int discount) {
+    public void setDiscount(double discount) {
         this.discount = discount;
     }
 

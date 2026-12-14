@@ -59,6 +59,18 @@ public class Sale {
     @Column(name = "paid_amount", nullable = false)
     private int paidAmount;
 
+    /** client-generated id of the request that made this sale; retries return the same sale */
+    @Column(name = "request_id", unique = true, length = 64)
+    private String requestId;
+
+    public String getRequestId() {
+        return requestId;
+    }
+
+    public void setRequestId(String requestId) {
+        this.requestId = requestId;
+    }
+
     public Long getId() {
         return id;
     }

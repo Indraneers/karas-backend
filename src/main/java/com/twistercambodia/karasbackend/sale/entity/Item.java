@@ -13,13 +13,13 @@ public class Item {
     private String id;
 
     @Column
-    private int price;
+    private double price;
 
     @Column
     private int quantity;
 
     @Column
-    private int discount;
+    private double discount;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sale_id")
@@ -43,11 +43,11 @@ public class Item {
         this.id = id;
     }
 
-    public int getPrice() {
+    public double getPrice() {
         return price;
     }
 
-    public void setPrice(int price) {
+    public void setPrice(double price) {
         this.price = price;
     }
 
@@ -59,11 +59,11 @@ public class Item {
         this.quantity = quantity;
     }
 
-    public int getDiscount() {
+    public double getDiscount() {
         return discount;
     }
 
-    public void setDiscount(int discount) {
+    public void setDiscount(double discount) {
         this.discount = discount;
     }
 

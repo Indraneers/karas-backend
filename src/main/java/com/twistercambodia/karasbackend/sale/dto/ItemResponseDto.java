@@ -6,9 +6,9 @@ import org.modelmapper.ModelMapper;
 
 public class ItemResponseDto {
     private String id;
-    private int price;
+    private double price;
     private int quantity;
-    private int discount;
+    private double discount;
     private UnitResponseDto unit;
 
     public ItemResponseDto() {}
@@ -29,11 +29,11 @@ public class ItemResponseDto {
         this.id = id;
     }
 
-    public int getPrice() {
+    public double getPrice() {
         return price;
     }
 
-    public void setPrice(int price) {
+    public void setPrice(double price) {
         this.price = price;
     }
 
@@ -45,11 +45,11 @@ public class ItemResponseDto {
         this.quantity = quantity;
     }
 
-    public int getDiscount() {
+    public double getDiscount() {
         return discount;
     }
 
-    public void setDiscount(int discount) {
+    public void setDiscount(double discount) {
         this.discount = discount;
     }
 

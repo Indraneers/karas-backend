@@ -354,6 +354,26 @@ public class SaleWorkflowIntegrationTest {
     }
 
     @Test
+    public void createSale_sameRequestIdTwice_makesOneSale_status200() throws Exception {
+        SaleRequestDto first = saleRequest(item(oilUnitId, 2));
+        first.setRequestId("draft-123");
+        String a = createSale(first);
+        SaleRequestDto retry = saleRequest(item(oilUnitId, 2));
+        retry.setRequestId("draft-123");
+        String b = createSale(retry);
+        org.junit.jupiter.api.Assertions.assertEquals(a, b);
+        assertUnitQuantity(oilUnitId, START_QUANTITY - 2);
+    }
+
+    @Test
+    public void createSale_fractionalCentPrice_isKept_status200() throws Exception {
+        ItemRequestDto line = item(oilUnitId, 1);
+        line.setPrice(637.5);
+        String id = createSale(saleRequest(line));
+        perform(get("/sales/" + id)).andExpect(jsonPath("$.items[0].price").value(637.5));
+    }
+
+    @Test
     public void createSale_negativeMileage_status400() throws Exception {
         SaleRequestDto request = saleRequest(item(oilUnitId, 1));
         request.setMileage(-1);

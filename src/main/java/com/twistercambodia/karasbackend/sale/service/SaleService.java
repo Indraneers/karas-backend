@@ -79,6 +79,12 @@ public class SaleService {
 
     @Transactional
     public Sale create(SaleRequestDto saleRequestDto) throws Exception {
+        // a retried request (lost response, double tap) gets the sale it already made
+        String requestId = saleRequestDto.getRequestId();
+        if (requestId != null && !requestId.isBlank()) {
+            java.util.Optional<Sale> existing = this.saleRepository.findByRequestId(requestId);
+            if (existing.isPresent()) return existing.get();
+        }
         saleRequestDto.setId(null);
         Sale sale = this.convertToSale(saleRequestDto);
 
@@ -91,6 +97,7 @@ public class SaleService {
         sale.setCustomer(customer);
         sale.setVehicle(vehicle);
         sale.setCreatedAt(issuedAt(saleRequestDto, Instant.now()));
+        if (requestId != null && !requestId.isBlank()) sale.setRequestId(requestId);
         applyMileageAndPayment(sale, vehicle, saleRequestDto);
 
         List<Item> items = new ArrayList<>();
