@@ -48,9 +48,12 @@ public class UnitController {
     public Page<UnitResponseDto> getAllUnits(
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "productId", required = false) String productId,
+            @RequestParam(value = "subcategoryId", required = false) String subcategoryId,
+            @RequestParam(value = "categoryId", required = false) String categoryId,
+            @RequestParam(value = "size", required = false, defaultValue = "10") int size,
             @RequestParam(value = "page", required = true) int page
     ) {
-        return this.unitService.findAll(q, productId, page)
+        return this.unitService.findAll(q, productId, subcategoryId, categoryId, page, size)
                 .map(this.unitService::convertToUnitDto);
     }
 

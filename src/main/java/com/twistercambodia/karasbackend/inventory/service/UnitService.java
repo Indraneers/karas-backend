@@ -46,10 +46,16 @@ public class UnitService {
     }
 
     public Page<Unit> findAll(String query, String productId, int page) {
-        if (Objects.equals(query, "")) {
-            return this.unitRepository.findAll(null, productId, PageRequest.of(page, 10));
-        }
-        return this.unitRepository.findAll(query, productId, PageRequest.of(page, 10));
+        return findAll(query, productId, null, null, page, 10);
+    }
+
+    /** POS grid: filter by category / subcategory too; size capped at 100. */
+    public Page<Unit> findAll(String query, String productId, String subcategoryId, String categoryId, int page, int size) {
+        String q = Objects.equals(query, "") ? null : query;
+        String sub = Objects.equals(subcategoryId, "") ? null : subcategoryId;
+        String cat = Objects.equals(categoryId, "") ? null : categoryId;
+        int pageSize = Math.max(1, Math.min(size, 100));
+        return this.unitRepository.findAll(q, productId, sub, cat, PageRequest.of(page, pageSize));
     }
 
     public List<Unit> fuzzySearch(String query, int limit) {

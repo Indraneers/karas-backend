@@ -95,6 +95,9 @@ public class SaleWorkflowIntegrationTest {
 
     private String fluidServiceId;
 
+    private String engineCategoryId;
+    private String oilSubcategoryId;
+
     @BeforeEach
     public void setup() throws Exception {
         this.objectMapper = new ObjectMapper();
@@ -115,11 +118,13 @@ public class SaleWorkflowIntegrationTest {
         CategoryDto categoryDto = new CategoryDto();
         categoryDto.setName("Engine");
         String categoryId = postMultipart("/categories", categoryDto);
+        this.engineCategoryId = categoryId;
 
         SubcategoryRequestDto subcategoryRequestDto = new SubcategoryRequestDto();
         subcategoryRequestDto.setName("Oil and Filters");
         subcategoryRequestDto.setCategoryId(categoryId);
         String subcategoryId = postMultipart("/subcategories", subcategoryRequestDto);
+        this.oilSubcategoryId = subcategoryId;
 
         this.oilUnitId = createUnit(createProduct("Engine Oil", subcategoryId), "1L", 500);
         this.filterUnitId = createUnit(createProduct("Oil Filter", subcategoryId), "Piece", 300);
@@ -433,6 +438,31 @@ public class SaleWorkflowIntegrationTest {
         perform(get("/sales").param("page", "0").param("q", "100%_"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content").isEmpty());
+    }
+
+    @Test
+    public void getUnits_filterByCategoryAndSubcategory_status200() throws Exception {
+        CategoryDto other = new CategoryDto();
+        other.setName("Tires");
+        String otherCategory = postMultipart("/categories", other);
+        SubcategoryRequestDto sub = new SubcategoryRequestDto();
+        sub.setName("Tubes");
+        sub.setCategoryId(otherCategory);
+        String otherSub = postMultipart("/subcategories", sub);
+        String tubeUnit = createUnit(createProduct("Inner Tube", otherSub), "Piece", 250);
+
+        perform(get("/units").param("page", "0").param("size", "50").param("categoryId", engineCategoryId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id").value(hasItems(oilUnitId, filterUnitId)))
+                .andExpect(jsonPath("$.content[*].id").value(not(hasItem(tubeUnit))));
+
+        perform(get("/units").param("page", "0").param("subcategoryId", otherSub))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[*].id").value(contains(tubeUnit)));
+
+        perform(get("/units").param("page", "0").param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1));
     }
 
     @Test

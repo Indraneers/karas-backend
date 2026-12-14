@@ -23,10 +23,14 @@ public interface UnitRepository extends CrudRepository<Unit, String> {
                 )
                 AND
                 (?2 is null or u.product.id = ?2)
-            order by u.product.id, u.toBaseUnit, u.name asc
+                AND
+                (?3 is null or u.product.subcategory.id = ?3)
+                AND
+                (?4 is null or u.product.subcategory.category.id = ?4)
+            order by u.product.name, u.toBaseUnit, u.name asc
             """
     )
-    Page<Unit> findAll(String q, String productId, Pageable pageable);
+    Page<Unit> findAll(String q, String productId, String subcategoryId, String categoryId, Pageable pageable);
 
     /**
      * Fuzzy trigram-ranked POS search across unit, product, identifier, and
