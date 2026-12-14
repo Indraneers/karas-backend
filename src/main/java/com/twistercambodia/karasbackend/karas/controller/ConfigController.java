@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,10 +28,10 @@ public class ConfigController {
 
         if (appConfigs.isEmpty()) {
             createDefaultAppConfig();
-            return appConfigRepository.findAll().get(0);
+            return withLogoUrl(appConfigRepository.findAll().get(0));
         }
 
-        return appConfigs.get(0);
+        return withLogoUrl(appConfigs.get(0));
     }
 
     @PutMapping
@@ -60,7 +61,21 @@ public class ConfigController {
         appConfig.setAddressEn(karasAppConfig.getAddressEn());
         appConfig.setAddressKh(karasAppConfig.getAddressKh());
 
-        return this.appConfigRepository.save(appConfig);
+        return withLogoUrl(this.appConfigRepository.save(appConfig));
+    }
+
+    // A storage outage must not break loading the config (invoices, header), so a failed
+    // signing just leaves logoUrl empty and the UI falls back to the default logo.
+    private AppConfig withLogoUrl(AppConfig appConfig) {
+        String logo = appConfig.getLogo();
+        if (logo != null && !logo.isEmpty()) {
+            try {
+                appConfig.setLogoUrl(storageService.generatePresignedUrl(logo, Duration.ofHours(12)));
+            } catch (RuntimeException e) {
+                appConfig.setLogoUrl(null);
+            }
+        }
+        return appConfig;
     }
 
     private void createDefaultAppConfig() {

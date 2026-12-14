@@ -17,6 +17,10 @@ public class AppConfig {
     private String branchNameKh = "ខេខេ សេវាកម្មប្តូរប្រេងម៉ាស៊ីន រថយន្ត និងម៉ូតូគ្រប់ប្រភេទ";
     @Column(nullable = false)
     private String logo = "";
+
+    // Short-lived signed URL for `logo`, filled in by ConfigController (storage is private).
+    @Transient
+    private String logoUrl;
     @Column(nullable = false)
     private String addressEn =
             """
@@ -84,5 +88,13 @@ public class AppConfig {
 
     public void setPhoneNumbers(List<String> phoneNumbers) {
         this.phoneNumbers = phoneNumbers;
+    }
+
+    public String getLogoUrl() {
+        return logoUrl;
+    }
+
+    public void setLogoUrl(String logoUrl) {
+        this.logoUrl = logoUrl;
     }
 }

@@ -23,6 +23,11 @@ public class StorageService {
     @Value("${minio.bucket.name}")
     private String bucketName;
 
+    // false for Cloudflare R2: buckets are created by infra (terraform) and the
+    // per-server key only has object read/write, so HeadBucket/CreateBucket would fail.
+    @Value("${minio.create-bucket:true}")
+    private boolean createBucket = true;
+
     public StorageService(@Lazy MinioClient minioClient) {
         this.minioClient = minioClient;
         this.tika = new Tika();
@@ -30,6 +35,10 @@ public class StorageService {
 
     private synchronized void ensureBucketExists() {
         if (initialized) return; // Already initialized, skip
+        if (!createBucket) {
+            initialized = true;
+            return;
+        }
         try {
             boolean found = minioClient.bucketExists(
                     BucketExistsArgs.builder().bucket(bucketName).build()
@@ -50,7 +59,7 @@ public class StorageService {
                     GetPresignedObjectUrlArgs.builder()
                             .method(Method.GET)
                             .bucket(bucketName)
-                            .object(fileName.substring(1))
+                            .object(objectKey(fileName))
                             .expiry((int) expiration.toSeconds(), TimeUnit.SECONDS)
                             .build()
             );
@@ -68,7 +77,7 @@ public class StorageService {
             minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(bucketName)
-                            .object(fileName)
+                            .object(objectKey(fileName))
                             .stream(new ByteArrayInputStream(data), data.length, -1)
                             .contentType(contentType)
                             .build()
@@ -84,12 +93,18 @@ public class StorageService {
             minioClient.removeObject(
                     RemoveObjectArgs.builder()
                             .bucket(bucketName)
-                            .object(fileName)
+                            .object(objectKey(fileName))
                             .build()
             );
         } catch (Exception e) {
             throw new RuntimeException("Error occurred: " + e.getMessage());
         }
+    }
+
+    // App paths start with "/" ("/units/x.png"). MinIO strips leading slashes from keys but
+    // R2 keeps them, so normalize once here: upload, signed URL and delete agree on one key.
+    static String objectKey(String fileName) {
+        return fileName.replaceFirst("^/+", "");
     }
 
     public static String getExtension(String filename) {
