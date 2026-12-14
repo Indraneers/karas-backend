@@ -19,6 +19,8 @@ public class SaleRequestDto {
     private String vehicleId;
     private SaleStatus status;
     private PaymentType paymentType;
+    private Integer mileage;
+    private int paidAmount;
 
     public SaleRequestDto() {}
 
@@ -41,6 +43,8 @@ public class SaleRequestDto {
         this.vehicleId = sale.getVehicle().getId();
         this.status = sale.getStatus();
         this.paymentType = sale.getPaymentType();
+        this.mileage = sale.getMileage();
+        this.paidAmount = sale.getPaidAmount();
     }
 
     public String getId() {
@@ -137,5 +141,21 @@ public class SaleRequestDto {
                 ", status=" + status +
                 ", paymentType=" + paymentType +
                 '}';
+    }
+
+    public Integer getMileage() {
+        return mileage;
+    }
+
+    public void setMileage(Integer mileage) {
+        this.mileage = mileage;
+    }
+
+    public int getPaidAmount() {
+        return paidAmount;
+    }
+
+    public void setPaidAmount(int paidAmount) {
+        this.paidAmount = paidAmount;
     }
 }

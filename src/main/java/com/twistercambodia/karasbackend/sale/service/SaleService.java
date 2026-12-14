@@ -16,6 +16,8 @@ import com.twistercambodia.karasbackend.sale.dto.SaleRequestDto;
 import com.twistercambodia.karasbackend.sale.dto.SaleResponseDto;
 import com.twistercambodia.karasbackend.sale.entity.Item;
 import com.twistercambodia.karasbackend.sale.entity.Sale;
+import com.twistercambodia.karasbackend.sale.entity.SaleStatus;
+import com.twistercambodia.karasbackend.exception.exceptions.BadRequestException;
 import com.twistercambodia.karasbackend.sale.repository.SaleRepository;
 import com.twistercambodia.karasbackend.sale.specification.SaleSpecification;
 import com.twistercambodia.karasbackend.vehicle.entity.Vehicle;
@@ -89,6 +91,7 @@ public class SaleService {
         sale.setCustomer(customer);
         sale.setVehicle(vehicle);
         sale.setCreatedAt(Instant.now());
+        applyMileageAndPayment(sale, vehicle, saleRequestDto);
 
         List<Item> items = new ArrayList<>();
 
@@ -133,6 +136,7 @@ public class SaleService {
         sale.setDiscount(saleRequestDto.getDiscount());
         sale.setStatus(saleRequestDto.getStatus());
         sale.setPaymentType(saleRequestDto.getPaymentType());
+        applyMileageAndPayment(sale, vehicle, saleRequestDto);
 
         unitService.batchStockUpdate(sale.getItems(), StockUpdate.RESTOCK);
 
@@ -194,13 +198,33 @@ public class SaleService {
         return new SaleResponseDto(sale);
     }
 
+    /**
+     * Mileage is the odometer at this visit; it also moves the vehicle's
+     * current mileage forward (never backward, so editing an old sale
+     * can't rewind it). Paid amount only means something while on HOLD.
+     */
+    private void applyMileageAndPayment(Sale sale, Vehicle vehicle, SaleRequestDto dto) {
+        Integer mileage = dto.getMileage();
+        if (mileage != null && mileage < 0) {
+            throw new BadRequestException("Mileage cannot be negative");
+        }
+        sale.setMileage(mileage);
+        if (mileage != null && mileage > vehicle.getMileage()) {
+            vehicle.setMileage(mileage);
+        }
+        if (dto.getPaidAmount() < 0) {
+            throw new BadRequestException("Paid amount cannot be negative");
+        }
+        sale.setPaidAmount(dto.getStatus() == SaleStatus.HOLD ? dto.getPaidAmount() : 0);
+    }
+
     public Sale convertToSale(SaleRequestDto saleRequestDto) {
         return this.modelMapper.map(saleRequestDto, Sale.class);
     }
 
     public static Long extractNumber(String formattedId) {
         if (formattedId == null || !formattedId.startsWith("GR-") || formattedId.length() != 11) {
-            throw new IllegalArgumentException("Invalid GR ID format: " + formattedId);
+            throw new BadRequestException("Invalid GR ID format: " + formattedId);
         }
         // Extract the numeric part (8 digits after "GR-")
         return Long.parseLong(formattedId.substring(3));

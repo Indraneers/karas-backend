@@ -26,6 +26,8 @@ public class SaleResponseDto {
     private VehicleDto vehicle;
     private SaleStatus status;
     private PaymentType paymentType;
+    private Integer mileage;
+    private int paidAmount;
 
     public SaleResponseDto() {}
 
@@ -50,6 +52,8 @@ public class SaleResponseDto {
         this.vehicle = mapper.map(sale.getVehicle(), VehicleDto.class);
         this.status = sale.getStatus();
         this.paymentType = sale.getPaymentType();
+        this.mileage = sale.getMileage();
+        this.paidAmount = sale.getPaidAmount();
     }
 
     public String getId() {
@@ -146,5 +150,21 @@ public class SaleResponseDto {
 
     public void setPaymentType(PaymentType paymentType) {
         this.paymentType = paymentType;
+    }
+
+    public Integer getMileage() {
+        return mileage;
+    }
+
+    public void setMileage(Integer mileage) {
+        this.mileage = mileage;
+    }
+
+    public int getPaidAmount() {
+        return paidAmount;
+    }
+
+    public void setPaidAmount(int paidAmount) {
+        this.paidAmount = paidAmount;
     }
 }

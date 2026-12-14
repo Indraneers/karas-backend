@@ -251,6 +251,52 @@ public class SaleWorkflowIntegrationTest {
     }
 
     @Test
+    public void createSale_withMileage_shouldLogItAndMoveVehicleForward_status200() throws Exception {
+        SaleRequestDto request = saleRequest(item(oilUnitId, 1));
+        request.setMileage(68000);
+        String saleId = createSale(request);
+
+        perform(get("/sales/" + saleId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mileage").value(68000));
+        perform(get("/vehicles/" + vehicleId))
+                .andExpect(jsonPath("$.mileage").value(68000));
+
+        // an older reading is logged on its sale but never rewinds the vehicle
+        SaleRequestDto older = saleRequest(item(oilUnitId, 1));
+        older.setMileage(60000);
+        String olderId = createSale(older);
+        perform(get("/sales/" + olderId)).andExpect(jsonPath("$.mileage").value(60000));
+        perform(get("/vehicles/" + vehicleId)).andExpect(jsonPath("$.mileage").value(68000));
+    }
+
+    @Test
+    public void createSale_holdWithDeposit_shouldKeepPaidAmount_status200() throws Exception {
+        SaleRequestDto held = saleRequest(item(oilUnitId, 2));
+        held.setStatus(SaleStatus.HOLD);
+        held.setPaidAmount(2000);
+        String heldId = createSale(held);
+        perform(get("/sales/" + heldId)).andExpect(jsonPath("$.paidAmount").value(2000));
+
+        // a paid sale never carries a partial amount
+        SaleRequestDto paid = saleRequest(item(oilUnitId, 1));
+        paid.setPaidAmount(500);
+        String paidId = createSale(paid);
+        perform(get("/sales/" + paidId)).andExpect(jsonPath("$.paidAmount").value(0));
+    }
+
+    @Test
+    public void createSale_negativeMileage_status400() throws Exception {
+        SaleRequestDto request = saleRequest(item(oilUnitId, 1));
+        request.setMileage(-1);
+        perform(
+                post("/sales")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request))
+        ).andExpect(status().isBadRequest());
+    }
+
+    @Test
     public void updateSale_addingMaintenanceToSaleWithoutOne_status200() throws Exception {
         String saleId = createSale(saleRequest(item(oilUnitId, 1)));
 

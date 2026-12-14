@@ -53,6 +53,12 @@ public class Sale {
 
     private Instant updatedAt;
 
+    @Column
+    private Integer mileage;
+
+    @Column(name = "paid_amount", nullable = false)
+    private int paidAmount;
+
     public Long getId() {
         return id;
     }
@@ -181,5 +187,21 @@ public class Sale {
                 ", status=" + status +
                 ", paymentType=" + paymentType +
                 '}';
+    }
+
+    public Integer getMileage() {
+        return mileage;
+    }
+
+    public void setMileage(Integer mileage) {
+        this.mileage = mileage;
+    }
+
+    public int getPaidAmount() {
+        return paidAmount;
+    }
+
+    public void setPaidAmount(int paidAmount) {
+        this.paidAmount = paidAmount;
     }
 }
