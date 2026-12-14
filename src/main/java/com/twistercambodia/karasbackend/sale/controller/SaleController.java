@@ -65,9 +65,10 @@ public class SaleController {
     @GetMapping
     public Page<SaleResponseDto> getAllSales(
             @RequestParam() int page,
+            @RequestParam(required = false, defaultValue = "10") int size,
             SaleFilter saleFilter
             ) {
-        Page<Sale> sales = this.saleService.findAll(saleFilter, page);
+        Page<Sale> sales = this.saleService.findAll(saleFilter, page, size);
         return sales
                 .map(saleService::convertToSaleResponseDto);
     }

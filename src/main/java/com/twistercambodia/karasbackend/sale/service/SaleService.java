@@ -64,10 +64,16 @@ public class SaleService {
     }
 
     public Page<Sale> findAll(SaleFilter saleFilter, int page) {
+        return findAll(saleFilter, page, 10);
+    }
+
+    /** Newest by sale date (a back-dated receipt sorts where it happened), then by id. */
+    public Page<Sale> findAll(SaleFilter saleFilter, int page, int size) {
         Specification<Sale> saleSpecification = SaleSpecification.filterBy(saleFilter);
+        int pageSize = Math.max(1, Math.min(size, 100));
         return this.saleRepository.findAll(
                 saleSpecification,
-                PageRequest.of(page, 10, Sort.by("id").descending())
+                PageRequest.of(page, pageSize, Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")))
         );
     }
 
