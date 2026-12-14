@@ -161,6 +161,22 @@ public class SaleWorkflowIntegrationTest {
     }
 
     @Test
+    public void listUnits_popular_putsBestSellersFirst_status200() throws Exception {
+        perform(get("/units?page=0&size=10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].id").value(oilUnitId));
+
+        createSale(saleRequest(item(filterUnitId, 1)));
+        createSale(saleRequest(item(filterUnitId, 2)));
+
+        perform(get("/units?page=0&size=10&sort=popular"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].id").value(filterUnitId))
+                .andExpect(jsonPath("$.content[1].id").value(oilUnitId));
+    }
+
+    @Test
     public void createSale_withUnknownUnit_shouldRollBackSaleAndStock_status404() throws Exception {
         perform(
                 post("/sales")

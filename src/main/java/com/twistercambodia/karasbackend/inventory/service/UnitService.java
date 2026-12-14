@@ -51,10 +51,19 @@ public class UnitService {
 
     /** POS grid: filter by category / subcategory too; size capped at 100. */
     public Page<Unit> findAll(String query, String productId, String subcategoryId, String categoryId, int page, int size) {
+        return findAll(query, productId, subcategoryId, categoryId, page, size, false);
+    }
+
+    /** popular: best sellers of the last 90 days first. */
+    public Page<Unit> findAll(String query, String productId, String subcategoryId, String categoryId, int page, int size, boolean popular) {
         String q = Objects.equals(query, "") ? null : query;
         String sub = Objects.equals(subcategoryId, "") ? null : subcategoryId;
         String cat = Objects.equals(categoryId, "") ? null : categoryId;
         int pageSize = Math.max(1, Math.min(size, 100));
+        if (popular) {
+            java.time.Instant since = java.time.Instant.now().minus(java.time.Duration.ofDays(90));
+            return this.unitRepository.findAllPopular(q, productId, sub, cat, since, PageRequest.of(page, pageSize));
+        }
         return this.unitRepository.findAll(q, productId, sub, cat, PageRequest.of(page, pageSize));
     }
 

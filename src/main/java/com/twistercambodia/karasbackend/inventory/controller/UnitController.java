@@ -51,9 +51,10 @@ public class UnitController {
             @RequestParam(value = "subcategoryId", required = false) String subcategoryId,
             @RequestParam(value = "categoryId", required = false) String categoryId,
             @RequestParam(value = "size", required = false, defaultValue = "10") int size,
+            @RequestParam(value = "sort", required = false) String sort,
             @RequestParam(value = "page", required = true) int page
     ) {
-        return this.unitService.findAll(q, productId, subcategoryId, categoryId, page, size)
+        return this.unitService.findAll(q, productId, subcategoryId, categoryId, page, size, "popular".equals(sort))
                 .map(this.unitService::convertToUnitDto);
     }
 

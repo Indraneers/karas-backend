@@ -32,6 +32,47 @@ public interface UnitRepository extends CrudRepository<Unit, String> {
     )
     Page<Unit> findAll(String q, String productId, String subcategoryId, String categoryId, Pageable pageable);
 
+    /** Same filters, best sellers since ?5 first (POS "All"), then by name. */
+    @Query(
+            value = """
+            select u from Unit u
+            where
+                (
+                    (?1 is null or lower(cast(u.name as string)) like lower(concat('%', concat(cast(?1 as string), '%'))))
+                    OR
+                    (?1 is null or lower(cast(u.product.identifier as string)) like lower(concat('%', concat(cast(?1 as string), '%'))))
+                    OR
+                    (?1 is null or lower(cast(u.product.name as string)) like lower(concat('%', concat(cast(?1 as string), '%'))))
+                )
+                AND
+                (?2 is null or u.product.id = ?2)
+                AND
+                (?3 is null or u.product.subcategory.id = ?3)
+                AND
+                (?4 is null or u.product.subcategory.category.id = ?4)
+            order by (select count(i) from Item i where i.unit = u and i.sale.createdAt >= ?5) desc,
+                u.product.name, u.toBaseUnit, u.name asc
+            """,
+            countQuery = """
+            select count(u) from Unit u
+            where
+                (
+                    (?1 is null or lower(cast(u.name as string)) like lower(concat('%', concat(cast(?1 as string), '%'))))
+                    OR
+                    (?1 is null or lower(cast(u.product.identifier as string)) like lower(concat('%', concat(cast(?1 as string), '%'))))
+                    OR
+                    (?1 is null or lower(cast(u.product.name as string)) like lower(concat('%', concat(cast(?1 as string), '%'))))
+                )
+                AND
+                (?2 is null or u.product.id = ?2)
+                AND
+                (?3 is null or u.product.subcategory.id = ?3)
+                AND
+                (?4 is null or u.product.subcategory.category.id = ?4)
+            """
+    )
+    Page<Unit> findAllPopular(String q, String productId, String subcategoryId, String categoryId, java.time.Instant since, Pageable pageable);
+
     /**
      * Fuzzy trigram-ranked POS search across unit, product, identifier, and
      * subcategory names. Requires the pg_trgm extension (see V0.0.16).
