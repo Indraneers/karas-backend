@@ -50,6 +50,7 @@ services:
       MINIO_ACCESS_SECRET: ${MINIO_ACCESS_SECRET}
       MINIO_BROWSER_REDIRECT_URL: ${MINIO_BROWSER_REDIRECT_URL}
       MINIO_REGION: ${MINIO_REGION:-}
+      MINIO_CREATE_BUCKET: ${MINIO_CREATE_BUCKET:-true}
       ALLOWED_ORIGIN: ${ALLOWED_ORIGIN}
     image: "ghcr.io/chheangg/karas-backend/karas-backend:latest"
     user: 1000:1000

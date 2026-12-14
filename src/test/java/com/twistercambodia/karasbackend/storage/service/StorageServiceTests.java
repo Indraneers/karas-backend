@@ -51,7 +51,7 @@ public class StorageServiceTests {
 
         assertEquals("image/jpeg", args.contentType());
         assertEquals("karas-bucket", args.bucket());
-        assertEquals("/units/abc.jpg", args.object());
+        assertEquals("units/abc.jpg", args.object());
         assertEquals(resource("256x256.jpg").readAllBytes().length, args.objectSize());
     }
 
@@ -77,6 +77,17 @@ public class StorageServiceTests {
         PutObjectArgs args = upload("/units/abc.png", new ByteArrayInputStream(html));
 
         assertFalse(args.contentType().startsWith("image/"), args.contentType());
+    }
+
+    @Test
+    void uploadFile_skipsBucketChecksWhenCreationDisabled() throws Exception {
+        ReflectionTestUtils.setField(storageService, "createBucket", false);
+
+        storageService.uploadFile("/a.png", resource("256x256.png"));
+
+        verify(minioClient, never()).bucketExists(any(BucketExistsArgs.class));
+        verify(minioClient, never()).makeBucket(any(MakeBucketArgs.class));
+        verify(minioClient, times(1)).putObject(any(PutObjectArgs.class));
     }
 
     @Test
@@ -121,7 +132,7 @@ public class StorageServiceTests {
 
         ArgumentCaptor<RemoveObjectArgs> captor = ArgumentCaptor.forClass(RemoveObjectArgs.class);
         verify(minioClient).removeObject(captor.capture());
-        assertEquals("/units/abc.png", captor.getValue().object());
+        assertEquals("units/abc.png", captor.getValue().object());
     }
 
     @Test
