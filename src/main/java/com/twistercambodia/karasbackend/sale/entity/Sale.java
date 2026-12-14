@@ -8,6 +8,7 @@ import jakarta.persistence.*;
 
 import java.time.Instant;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 @Entity
@@ -154,7 +155,8 @@ public class Sale {
 
     @PrePersist
     protected void onCreate() {
-        createdAt = Instant.now();
+        // the database keeps microseconds; don't hand back a value it can't store
+        createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
         updatedAt = Instant.now();
     }
 
