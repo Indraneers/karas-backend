@@ -54,7 +54,7 @@ public class AnalyticService {
                                 throw new IllegalArgumentException("Unexpected date type: " + dateObj.getClass());
                             }
                         },
-                        row -> ((Long) row[1]).intValue()
+                        row -> (int) Math.round(((Number) row[1]).doubleValue())
                 ));
     }
 
@@ -110,8 +110,8 @@ public class AnalyticService {
                 .map(row -> new TopProductDto(
                         (String) row[0],
                         (String) row[1],
-                        ((Number) row[2]).longValue(),
-                        ((Number) row[3]).longValue()
+                        Math.round(((Number) row[2]).doubleValue()),
+                        Math.round(((Number) row[3]).doubleValue())
                 ))
                 .collect(Collectors.toList());
     }
@@ -122,8 +122,8 @@ public class AnalyticService {
                 .map(row -> new RevenueBreakdownDto(
                         row[0] == null ? "walkin" : (String) row[0],
                         (String) row[1],
-                        ((Number) row[2]).longValue(),
-                        ((Number) row[3]).longValue()
+                        Math.round(((Number) row[2]).doubleValue()),
+                        Math.round(((Number) row[3]).doubleValue())
                 ))
                 .collect(Collectors.toList());
     }
@@ -135,8 +135,8 @@ public class AnalyticService {
                     return new RevenueBreakdownDto(
                             label,
                             label,
-                            ((Number) row[2]).longValue(),
-                            ((Number) row[1]).longValue()
+                            Math.round(((Number) row[2]).doubleValue()),
+                            Math.round(((Number) row[1]).doubleValue())
                     );
                 })
                 .collect(Collectors.toList());
@@ -148,8 +148,8 @@ public class AnalyticService {
                 .map(row -> new RevenueBreakdownDto(
                         row[0] == null ? "unknown" : (String) row[0],
                         (String) row[1],
-                        ((Number) row[2]).longValue(),
-                        ((Number) row[3]).longValue()
+                        Math.round(((Number) row[2]).doubleValue()),
+                        Math.round(((Number) row[3]).doubleValue())
                 ))
                 .collect(Collectors.toList());
     }
@@ -169,8 +169,8 @@ public class AnalyticService {
                     throw new IllegalArgumentException("Unexpected date type: " + dateObj.getClass());
                 },
                 row -> {
-                    long revenue = ((Number) row[1]).longValue();
-                    long orderCount = ((Number) row[2]).longValue();
+                    long revenue = Math.round(((Number) row[1]).doubleValue());
+                    long orderCount = Math.round(((Number) row[2]).doubleValue());
                     return orderCount == 0 ? 0 : (int) (revenue / orderCount);
                 }
         ));
