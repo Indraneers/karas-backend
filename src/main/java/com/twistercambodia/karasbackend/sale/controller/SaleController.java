@@ -47,6 +47,7 @@ public class SaleController {
     }
 
     private static String getSaleResourceName(Sale sale) {
+        String plateNumber = sale.getVehicle().getPlateNumber();
         return sale.getCustomer().getName()
                 +
                 " - "
@@ -54,10 +55,9 @@ public class SaleController {
                 sale.getVehicle().getMakeAndModel()
                 +
                 (
-                        sale.getVehicle().getPlateNumber().isEmpty()
-                        ?
-                        (" (" + sale.getVehicle().getPlateNumber() + ')')
-                        : ""
+                        plateNumber == null || plateNumber.isEmpty()
+                        ? ""
+                        : (" (" + plateNumber + ')')
                 );
 
     }

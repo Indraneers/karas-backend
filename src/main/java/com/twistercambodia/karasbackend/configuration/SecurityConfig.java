@@ -45,10 +45,10 @@ public class SecurityConfig {
     AuthoritiesConverter realmRolesAuthoritiesConverter() {
         return claims -> {
             final var resourceAccess = Optional.ofNullable((Map<String, Object>) claims.get("resource_access"));
-            final var karasFrontendAccess = resourceAccess
+            // a token without karas-frontend client roles gets no authorities (403), not an exception (500)
+            final var roles = resourceAccess
                     .map(access -> (Map<String, Object>) access.get("karas-frontend"))
-                    .orElseThrow(() -> new IllegalArgumentException("karas-frontend not found"));
-            final var roles = Optional.ofNullable((List<String>) karasFrontendAccess.get("roles"));
+                    .map(karasFrontendAccess -> (List<String>) karasFrontendAccess.get("roles"));
             return roles
                     .stream()
                     .flatMap(List::stream)

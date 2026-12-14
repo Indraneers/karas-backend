@@ -17,9 +17,7 @@ import com.twistercambodia.karasbackend.storage.config.MinioConfig;
 import com.twistercambodia.karasbackend.storage.service.StorageService;
 import com.twistercambodia.karasbackend.vehicle.dto.VehicleDto;
 import com.twistercambodia.karasbackend.vehicle.entity.VehicleType;
-import org.h2.tools.Server;
 import org.hamcrest.Matchers;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,7 +38,6 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -84,11 +81,6 @@ public class SaleMaintenanceIntegrationTest {
 
     UserDto userDto;
 
-    @BeforeAll
-    public static void init() throws SQLException {
-        Server.createWebServer("-web", "-webAllowOthers", "-webPort", "8086")
-                .start();
-    }
 
     public void setupObjectMapper() {
         this.objectMapper = new ObjectMapper();
@@ -152,17 +144,17 @@ public class SaleMaintenanceIntegrationTest {
 
         json = objectMapper.writeValueAsString(autoServiceTwo);
 
-        id =JsonPath.read(mvcResult.getResponse().getContentAsString(), "$.id");
-        autoServiceTwo.setId(id);
-
-        autoServiceDtos.add(autoServiceTwo);
-
         mvcResult = this.mockMvc.perform(
                 post("/auto-services")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
         ).andReturn();
+
+        id =JsonPath.read(mvcResult.getResponse().getContentAsString(), "$.id");
+        autoServiceTwo.setId(id);
+
+        autoServiceDtos.add(autoServiceTwo);
 
         // Create Customer
         customerDto = new CustomerDto();
@@ -264,19 +256,13 @@ public class SaleMaintenanceIntegrationTest {
 
         String json = objectMapper.writeValueAsString(saleRequestDto);
 
-        System.out.println(this.mockMvc.perform(
-                post("/sales")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json)
-                        .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
-        ).andReturn().getResponse().getContentAsString());
-
         this.mockMvc.perform(
                 post("/sales")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN"))
         ).andExpectAll(
+                status().isOk(),
                 MockMvcResultMatchers.jsonPath("$.maintenance.mileage")
                         .value(maintenanceDto.getMileage()),
 

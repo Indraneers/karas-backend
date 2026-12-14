@@ -16,10 +16,24 @@ public class MinioConfig {
     @Value("${minio.access.secret}")
     private String accessSecret;
 
+    // Optional; e.g. "auto" for Cloudflare R2. Empty keeps the SDK's region lookup.
+    @Value("${minio.region:}")
+    private String region;
+
     @Bean
     public MinioClient minioClient() {
-        return MinioClient.builder()
+        return buildClient(url, accessKey, accessSecret, region);
+    }
+
+    static MinioClient buildClient(String url, String accessKey, String accessSecret, String region) {
+        MinioClient.Builder builder = MinioClient.builder()
                 .endpoint(url)
-                .credentials(accessKey, accessSecret).build();
+                .credentials(accessKey, accessSecret);
+
+        if (region != null && !region.isBlank()) {
+            builder.region(region);
+        }
+
+        return builder.build();
     }
 }
