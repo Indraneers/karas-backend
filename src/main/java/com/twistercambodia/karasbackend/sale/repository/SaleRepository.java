@@ -23,13 +23,16 @@ public interface SaleRepository extends CrudRepository<Sale, Long>, JpaSpecifica
     /** Newest other sale of this vehicle that carries an odometer reading. */
     java.util.Optional<Sale> findFirstByVehicleIdAndMileageIsNotNullAndIdNotOrderByCreatedAtDesc(String vehicleId, Long excludeSaleId);
 
+    // Price and discount are per litre (variable) or per pack. Multiply before dividing:
+    // quantity / 1000 alone is integer division and turns 0.8 L into 0.
+
     @Query("""
         SELECT DATE(s.createdAt) AS date,
                SUM(
-                   CASE
-                       WHEN i.unit.product.variable = true THEN i.price * (i.quantity / 1000)
-                       ELSE i.price * (i.quantity / i.unit.toBaseUnit)
-                   END - i.discount
+                   (i.price - i.discount) * i.quantity / CASE
+                       WHEN i.unit.product.variable = true OR i.unit.toBaseUnit = 0 THEN 1000
+                       ELSE i.unit.toBaseUnit
+                   END
                ) AS totalRevenue
         FROM Sale s
         JOIN s.items i
@@ -43,10 +46,10 @@ public interface SaleRepository extends CrudRepository<Sale, Long>, JpaSpecifica
         SELECT i.unit.product.id AS productId,
                i.unit.product.name AS productName,
                SUM(
-                   CASE
-                       WHEN i.unit.product.variable = true THEN i.price * (i.quantity / 1000)
-                       ELSE i.price * (i.quantity / i.unit.toBaseUnit)
-                   END - i.discount
+                   (i.price - i.discount) * i.quantity / CASE
+                       WHEN i.unit.product.variable = true OR i.unit.toBaseUnit = 0 THEN 1000
+                       ELSE i.unit.toBaseUnit
+                   END
                ) AS revenue,
                COUNT(i.id) AS unitsSold
         FROM Sale s
@@ -60,10 +63,10 @@ public interface SaleRepository extends CrudRepository<Sale, Long>, JpaSpecifica
     @Query("""
         SELECT DATE(s.createdAt) AS date,
                SUM(
-                   CASE
-                       WHEN i.unit.product.variable = true THEN i.price * (i.quantity / 1000)
-                       ELSE i.price * (i.quantity / i.unit.toBaseUnit)
-                   END - i.discount
+                   (i.price - i.discount) * i.quantity / CASE
+                       WHEN i.unit.product.variable = true OR i.unit.toBaseUnit = 0 THEN 1000
+                       ELSE i.unit.toBaseUnit
+                   END
                ) AS revenue,
                COUNT(DISTINCT s.id) AS orderCount
         FROM Sale s
@@ -78,10 +81,10 @@ public interface SaleRepository extends CrudRepository<Sale, Long>, JpaSpecifica
         SELECT s.customer.id AS customerId,
                COALESCE(s.customer.name, 'Walk-in') AS customerName,
                SUM(
-                   CASE
-                       WHEN i.unit.product.variable = true THEN i.price * (i.quantity / 1000)
-                       ELSE i.price * (i.quantity / i.unit.toBaseUnit)
-                   END - i.discount
+                   (i.price - i.discount) * i.quantity / CASE
+                       WHEN i.unit.product.variable = true OR i.unit.toBaseUnit = 0 THEN 1000
+                       ELSE i.unit.toBaseUnit
+                   END
                ) AS revenue,
                COUNT(DISTINCT s.id) AS orderCount
         FROM Sale s
@@ -96,10 +99,10 @@ public interface SaleRepository extends CrudRepository<Sale, Long>, JpaSpecifica
         SELECT s.paymentType AS paymentType,
                COUNT(DISTINCT s.id) AS orderCount,
                SUM(
-                   CASE
-                       WHEN i.unit.product.variable = true THEN i.price * (i.quantity / 1000)
-                       ELSE i.price * (i.quantity / i.unit.toBaseUnit)
-                   END - i.discount
+                   (i.price - i.discount) * i.quantity / CASE
+                       WHEN i.unit.product.variable = true OR i.unit.toBaseUnit = 0 THEN 1000
+                       ELSE i.unit.toBaseUnit
+                   END
                ) AS revenue
         FROM Sale s
         JOIN s.items i
@@ -112,10 +115,10 @@ public interface SaleRepository extends CrudRepository<Sale, Long>, JpaSpecifica
         SELECT s.user.id AS userId,
                COALESCE(s.user.username, 'Unknown') AS username,
                SUM(
-                   CASE
-                       WHEN i.unit.product.variable = true THEN i.price * (i.quantity / 1000)
-                       ELSE i.price * (i.quantity / i.unit.toBaseUnit)
-                   END - i.discount
+                   (i.price - i.discount) * i.quantity / CASE
+                       WHEN i.unit.product.variable = true OR i.unit.toBaseUnit = 0 THEN 1000
+                       ELSE i.unit.toBaseUnit
+                   END
                ) AS revenue,
                COUNT(DISTINCT s.id) AS orderCount
         FROM Sale s
