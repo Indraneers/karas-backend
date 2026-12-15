@@ -10,6 +10,7 @@ public class ItemResponseDto {
     private int quantity;
     private double discount;
     private UnitResponseDto unit;
+    private UnitResponseDto stockUnit;
 
     public ItemResponseDto() {}
 
@@ -19,6 +20,7 @@ public class ItemResponseDto {
         this.quantity = item.getQuantity();;
         this.discount = item.getDiscount();
         this.unit = new UnitResponseDto(item.getUnit());
+        this.stockUnit = item.getStockUnit() == null ? null : new UnitResponseDto(item.getStockUnit());
     }
 
     public String getId() {
@@ -59,5 +61,13 @@ public class ItemResponseDto {
 
     public void setUnit(UnitResponseDto unit) {
         this.unit = unit;
+    }
+
+    public UnitResponseDto getStockUnit() {
+        return stockUnit;
+    }
+
+    public void setStockUnit(UnitResponseDto stockUnit) {
+        this.stockUnit = stockUnit;
     }
 }

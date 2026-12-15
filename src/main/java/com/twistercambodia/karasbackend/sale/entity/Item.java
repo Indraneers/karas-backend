@@ -29,6 +29,11 @@ public class Item {
     @JoinColumn(name = "unit_id")
     private Unit unit;
 
+    /** Where the stock came from when it isn't the size sold: litres poured from a drum. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "stock_unit_id")
+    private Unit stockUnit;
+
     @Column()
     private Instant createdAt;
 
@@ -81,6 +86,20 @@ public class Item {
 
     public void setUnit(Unit unit) {
         this.unit = unit;
+    }
+
+    public Unit getStockUnit() {
+        return stockUnit;
+    }
+
+    public void setStockUnit(Unit stockUnit) {
+        this.stockUnit = stockUnit;
+    }
+
+    /** The size whose stock this line takes from. */
+    @Transient
+    public Unit getStockSource() {
+        return stockUnit != null ? stockUnit : unit;
     }
 
     public Instant getCreatedAt() {

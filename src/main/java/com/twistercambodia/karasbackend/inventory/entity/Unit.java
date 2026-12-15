@@ -1,10 +1,13 @@
 package com.twistercambodia.karasbackend.inventory.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 import java.util.List;
 
+// Only changed columns are written, so saving a name or price can never touch stock.
+@DynamicUpdate
 @Entity
 @Table(name="unit")
 public class Unit {
@@ -24,7 +27,7 @@ public class Unit {
     @JoinColumn(name="product_id", nullable = false)
     private Product product;
 
-    @OneToMany(mappedBy = "unit", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "unit", fetch = FetchType.LAZY)
     private List<RestockItem> restockItems;
 
     @Column

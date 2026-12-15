@@ -25,6 +25,10 @@ public class RestockItem {
     @Column(nullable = false)
     private StockUpdate status;
 
+    /** Stock right before this line; null on old rows. */
+    @Column
+    private Long stockBefore;
+
     @Column
     private Instant createdAt;
 
@@ -73,6 +77,14 @@ public class RestockItem {
         this.status = status;
     }
 
+    public Long getStockBefore() {
+        return stockBefore;
+    }
+
+    public void setStockBefore(Long stockBefore) {
+        this.stockBefore = stockBefore;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -104,7 +116,6 @@ public class RestockItem {
     public String toString() {
         return "RestockItem{" +
                 "id='" + id + '\'' +
-                ", restock=" + restock +
                 ", unit=" + unit +
                 ", quantity=" + quantity +
                 ", status=" + status +

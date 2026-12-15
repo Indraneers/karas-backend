@@ -3,13 +3,34 @@ package com.twistercambodia.karasbackend.inventory.repository;
 import com.twistercambodia.karasbackend.inventory.entity.Unit;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 
 public interface UnitRepository extends CrudRepository<Unit, String> {
+    /** Holds these rows until the transaction ends. Always in id order, so two saves can't deadlock. */
+    @Query(value = "SELECT id FROM unit WHERE id IN (:ids) ORDER BY id FOR UPDATE", nativeQuery = true)
+    List<String> lockByIds(@Param("ids") Collection<String> ids);
+
+    @Query("select count(i) from Item i where i.unit.id = :id or i.stockUnit.id = :id")
+    long countSales(@Param("id") String id);
+
+    @Query("select count(i) from RestockItem i where i.unit.id = :id")
+    long countRestocks(@Param("id") String id);
+
+    /** Keeps "5 drums sold" at 5 drums when the size of a drum is corrected. */
+    @Modifying
+    @Query(value = "UPDATE item SET quantity = ROUND(quantity * CAST(:newSize AS NUMERIC) / :oldSize) WHERE unit_id = :id", nativeQuery = true)
+    void rescaleSales(@Param("id") String id, @Param("oldSize") long oldSize, @Param("newSize") long newSize);
+
+    @Modifying
+    @Query(value = "UPDATE restock_item SET quantity = ROUND(quantity * CAST(:newSize AS NUMERIC) / :oldSize), stock_before = ROUND(stock_before * CAST(:newSize AS NUMERIC) / :oldSize) WHERE unit_id = :id", nativeQuery = true)
+    void rescaleRestocks(@Param("id") String id, @Param("oldSize") long oldSize, @Param("newSize") long newSize);
+
     @Query(
             """
             select u from Unit u

@@ -240,7 +240,6 @@ public class RestockUnitIntegrationTest {
     public void createRestock_ShouldRestockStock_status200() throws Exception {
         RestockRequestDto restockRequestDto = new RestockRequestDto();
 
-        restockRequestDto.setUserId(userDto.getId());
 
         RestockItemRequestDto itemOne = new RestockItemRequestDto();
         itemOne.setQuantity(1000);
@@ -291,7 +290,6 @@ public class RestockUnitIntegrationTest {
     public void createRestock_ShouldDeductStock_status200() throws Exception {
         RestockRequestDto restockRequestDto = new RestockRequestDto();
 
-        restockRequestDto.setUserId(userDto.getId());
 
         RestockItemRequestDto itemOne = new RestockItemRequestDto();
         itemOne.setQuantity(1000);
@@ -362,7 +360,6 @@ public class RestockUnitIntegrationTest {
     public void createRestock_CompositeStatusSuccess_status200() throws Exception {
         RestockRequestDto restockRequestDto = new RestockRequestDto();
 
-        restockRequestDto.setUserId(userDto.getId());
 
         RestockItemRequestDto itemOne = new RestockItemRequestDto();
         itemOne.setQuantity(1000);
@@ -427,5 +424,100 @@ public class RestockUnitIntegrationTest {
                 MockMvcResultMatchers.jsonPath("$.quantity")
                         .value(1500)
         );
+    }
+
+    private org.springframework.test.web.servlet.ResultActions restock(String requestId, Object... idQuantityStatus) throws Exception {
+        List<java.util.Map<String, Object>> items = new ArrayList<>();
+        for (int i = 0; i < idQuantityStatus.length; i += 3) {
+            items.add(java.util.Map.of(
+                    "unitId", idQuantityStatus[i], "quantity", idQuantityStatus[i + 1], "status", idQuantityStatus[i + 2]));
+        }
+        java.util.Map<String, Object> body = new java.util.HashMap<>();
+        body.put("items", items);
+        body.put("requestId", requestId);
+        return this.mockMvc.perform(post("/restock")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body))
+                .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN")));
+    }
+
+    private void expectStock(int unit, int quantity) throws Exception {
+        this.mockMvc.perform(get("/units/" + unitRequestDtos.get(unit).getId())
+                .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN")))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.quantity").value(quantity));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions editUnit(int unit, long toBaseUnit, long quantity) throws Exception {
+        UnitRequestDto dto = unitRequestDtos.get(unit);
+        dto.setToBaseUnit(toBaseUnit);
+        dto.setQuantity(quantity);
+        MockMultipartFile file = new MockMultipartFile("data", "", "application/json", objectMapper.writeValueAsBytes(dto));
+        return this.mockMvc.perform(multipart(org.springframework.http.HttpMethod.PUT, "/units/" + dto.getId())
+                .file(file)
+                .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN")));
+    }
+
+    @Test
+    public void sameRequestTwice_addsStockOnce() throws Exception {
+        String unit = unitRequestDtos.get(0).getId();
+        restock("r1", unit, 1000, "RESTOCK").andExpect(status().isOk());
+        restock("r1", unit, 1000, "RESTOCK").andExpect(status().isOk());
+        expectStock(0, 1000);
+
+        // same id, other items: refused, not silently dropped
+        restock("r1", unit, 5000, "RESTOCK").andExpect(status().isConflict());
+        expectStock(0, 1000);
+    }
+
+    @Test
+    public void count_setsTheStockAndRemembersWhatItWas() throws Exception {
+        String unit = unitRequestDtos.get(0).getId();
+        restock(null, unit, 9000, "LOST").andExpect(status().isOk());
+        expectStock(0, -9000);
+        restock(null, unit, 4000, "COUNT").andExpect(status().isOk())
+                .andExpect(MockMvcResultMatchers.jsonPath("$.items[0].stockBefore").value(-9000))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.user.id").value(userDto.getId()));
+        expectStock(0, 4000);
+        restock(null, unit, 0, "COUNT").andExpect(status().isOk());
+        expectStock(0, 0);
+    }
+
+    @Test
+    public void badRestocks_areRefused() throws Exception {
+        String unit = unitRequestDtos.get(0).getId();
+        restock(null, unit, -1, "RESTOCK").andExpect(status().isBadRequest());
+        restock(null, unit, 0, "RESTOCK").andExpect(status().isBadRequest());
+        restock(null, unit, 1, "SALE").andExpect(status().isBadRequest());
+        restock(null, unit, 1, "COUNT", unit, 2, "COUNT").andExpect(status().isBadRequest());
+        restock(null).andExpect(status().isBadRequest());
+        expectStock(0, 0);
+    }
+
+    @Test
+    public void editingASize_neverWritesStock() throws Exception {
+        restock(null, unitRequestDtos.get(0).getId(), 1000, "RESTOCK").andExpect(status().isOk());
+        editUnit(0, 1, 77).andExpect(status().isOk());
+        expectStock(0, 1000);
+    }
+
+    @Test
+    public void correctingASize_keepsTheNumberOfPacks() throws Exception {
+        restock(null, unitRequestDtos.get(1).getId(), 10, "RESTOCK").andExpect(status().isOk());
+        editUnit(1, 208, 0).andExpect(status().isOk()); // 2 → 208: 5 packs stay 5 packs
+        expectStock(1, 1040);
+        this.mockMvc.perform(get("/restock").with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN")))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].items[0].quantity").value(1040))
+                .andExpect(MockMvcResultMatchers.jsonPath("$.content[0].items[0].unit.product.name").value("Engine Oil A"));
+    }
+
+    @Test
+    public void aSizeWithHistory_cannotBeDeleted() throws Exception {
+        restock(null, unitRequestDtos.get(0).getId(), 1000, "RESTOCK").andExpect(status().isOk());
+        for (int i = 0; i < 2; i++) {
+            this.mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .delete("/units/" + unitRequestDtos.get(i).getId())
+                            .with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN")))
+                    .andExpect(i == 0 ? status().isConflict() : status().isOk());
+        }
     }
 }

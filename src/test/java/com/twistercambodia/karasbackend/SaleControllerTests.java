@@ -153,6 +153,7 @@ public class SaleControllerTests {
                 String id = JsonPath.read(mvcResult.getResponse().getContentAsString(), "$.id");
 
                 UnitRequestDto addedUnitRequestDto = new UnitRequestDto();
+                addedUnitRequestDto.setToBaseUnit(1000);
 
                 addedUnitRequestDto.setId(id);
                 addedUnitRequestDto.setName(unitRequestDto.getName());
@@ -261,11 +262,13 @@ public class SaleControllerTests {
 
         // Create Units
         UnitRequestDto unitRequestDtoOne = new UnitRequestDto();
+        unitRequestDtoOne.setToBaseUnit(1000);
         unitRequestDtoOne.setName("1L");
         unitRequestDtoOne.setPrice(500);
         unitRequestDtoOne.setQuantity(100);
 
         UnitRequestDto unitRequestDtoTwo = new UnitRequestDto();
+        unitRequestDtoTwo.setToBaseUnit(1000);
         unitRequestDtoTwo.setName("2L");
         unitRequestDtoTwo.setPrice(1000);
         unitRequestDtoTwo.setQuantity(100);

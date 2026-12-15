@@ -8,6 +8,8 @@ public class    ItemRequestDto {
     private int quantity;
     private double discount;
     private String unitId;
+    /** Size the stock is taken from; blank means unitId itself. */
+    private String stockUnitId;
     private String serviceId;
 
     public ItemRequestDto() {}
@@ -18,6 +20,7 @@ public class    ItemRequestDto {
         this.quantity = item.getQuantity();;
         this.discount = item.getDiscount();
         this.unitId = item.getUnit().getId();
+        this.stockUnitId = item.getStockUnit() == null ? null : item.getStockUnit().getId();
     }
 
     public String getId() {
@@ -58,6 +61,14 @@ public class    ItemRequestDto {
 
     public void setUnitId(String unitId) {
         this.unitId = unitId;
+    }
+
+    public String getStockUnitId() {
+        return stockUnitId;
+    }
+
+    public void setStockUnitId(String stockUnitId) {
+        this.stockUnitId = stockUnitId;
     }
 
     public String getServiceId() {

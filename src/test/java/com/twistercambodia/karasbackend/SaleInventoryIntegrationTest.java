@@ -601,4 +601,91 @@ public class SaleInventoryIntegrationTest {
                         .value(unitRequestDtos.get(1).getQuantity())
         );
     }
+
+    private SaleRequestDto litresFrom(String unitId, String stockUnitId, int quantity) {
+        SaleRequestDto sale = new SaleRequestDto();
+        sale.setCustomerId(customerDto.getId());
+        sale.setVehicleId(vehicleDto.getId());
+        sale.setUserId(userDto.getId());
+        sale.setDueAt(Instant.now().toString());
+        sale.setStatus(SaleStatus.HOLD);
+        sale.setPaymentType(PaymentType.CASH);
+        ItemRequestDto item = new ItemRequestDto();
+        item.setUnitId(unitId);
+        item.setStockUnitId(stockUnitId);
+        item.setPrice(500);
+        item.setQuantity(quantity);
+        sale.setItems(List.of(item));
+        return sale;
+    }
+
+    private MvcResult send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request, Object body, int status) throws Exception {
+        if (body != null) request.contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body));
+        return this.mockMvc.perform(request.with(TestSecurityConfig.testJwt(userDto.getId(), "USER", "ADMIN")))
+                .andExpect(status().is(status)).andReturn();
+    }
+
+    private void expectStock(int first, int second) throws Exception {
+        int[] expected = {first, second};
+        for (int i = 0; i < 2; i++) {
+            MvcResult r = send(get("/units/" + unitRequestDtos.get(i).getId()), null, 200);
+            org.junit.jupiter.api.Assertions.assertEquals(expected[i],
+                    JsonPath.<Integer>read(r.getResponse().getContentAsString(), "$.quantity"));
+        }
+    }
+
+    @Test
+    public void litresFromABiggerSize_takeItsStock_throughPayEditAndDelete() throws Exception {
+        String litre = unitRequestDtos.get(0).getId();
+        String drum = unitRequestDtos.get(1).getId();
+
+        MvcResult created = send(post("/sales"), litresFrom(litre, drum, 10), 200);
+        String body = created.getResponse().getContentAsString();
+        String id = JsonPath.read(body, "$.id");
+        org.junit.jupiter.api.Assertions.assertEquals(litre, JsonPath.read(body, "$.items[0].unit.id"));
+        org.junit.jupiter.api.Assertions.assertEquals(drum, JsonPath.read(body, "$.items[0].stockUnit.id"));
+        expectStock(100, 40);
+
+        // "Mark paid" rebuilds the sale: the drum must still be the one that gave the litres
+        send(put("/sales/pay/" + id), null, 200);
+        expectStock(100, 40);
+
+        // switched to the litre stock: the drum gets its litres back
+        send(put("/sales/" + id), litresFrom(litre, null, 10), 200);
+        expectStock(90, 50);
+
+        send(put("/sales/" + id), litresFrom(litre, drum, 5), 200);
+        expectStock(100, 45);
+
+        send(delete("/sales/" + id), null, 200);
+        expectStock(100, 50);
+    }
+
+    @Test
+    public void stockSource_mustBeABiggerSize() throws Exception {
+        String litre = unitRequestDtos.get(0).getId();
+        String drum = unitRequestDtos.get(1).getId();
+        send(post("/sales"), litresFrom(drum, litre, 10), 400);
+        expectStock(100, 50);
+    }
+
+    @Autowired
+    private com.twistercambodia.karasbackend.sale.repository.SaleRepository saleRepository;
+
+    @Test
+    public void revenue_countsPartLitres() throws Exception {
+        String litre = unitRequestDtos.get(0).getId();
+        SaleRequestDto sale = litresFrom(litre, null, 1);
+        sale.getItems().get(0).setQuantity(800);
+        sale.getItems().get(0).setPrice(1000);
+        sale.getItems().get(0).setDiscount(100);
+        send(post("/sales"), sale, 200);
+
+        Instant from = Instant.now().minusSeconds(3600);
+        double expected = 720; // ($10 - $1) x 0.8. The per-day queries need Postgres: H2 has no DATE().
+        org.junit.jupiter.api.Assertions.assertEquals(expected, ((Number) saleRepository.getTopProductsByRevenue(from).get(0)[2]).doubleValue(), 0.001);
+        org.junit.jupiter.api.Assertions.assertEquals(expected, ((Number) saleRepository.getTopCustomersByRevenue(from).get(0)[2]).doubleValue(), 0.001);
+        org.junit.jupiter.api.Assertions.assertEquals(expected, ((Number) saleRepository.getPaymentTypeBreakdown(from).get(0)[2]).doubleValue(), 0.001);
+        org.junit.jupiter.api.Assertions.assertEquals(expected, ((Number) saleRepository.getRevenueByStaff(from).get(0)[2]).doubleValue(), 0.001);
+    }
 }

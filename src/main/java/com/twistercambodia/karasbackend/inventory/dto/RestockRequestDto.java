@@ -8,8 +8,8 @@ import java.util.List;
 public class RestockRequestDto {
     private String id;
     private List<RestockItemRequestDto> items;
-    private String userId;
     private String note;
+    private String requestId;
 
     public RestockRequestDto() {}
 
@@ -29,12 +29,12 @@ public class RestockRequestDto {
         this.items = items;
     }
 
-    public String getUserId() {
-        return userId;
+    public String getRequestId() {
+        return requestId;
     }
 
-    public void setUserId(String userId) {
-        this.userId = userId;
+    public void setRequestId(String requestId) {
+        this.requestId = requestId;
     }
 
     public String getNote() {

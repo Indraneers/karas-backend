@@ -2,9 +2,11 @@ package com.twistercambodia.karasbackend.inventory.dto;
 
 import com.twistercambodia.karasbackend.auth.dto.UserDto;
 import com.twistercambodia.karasbackend.inventory.entity.Restock;
+import com.twistercambodia.karasbackend.inventory.entity.Unit;
 
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.function.Function;
 
 public class RestockResponseDto {
     private String id;
@@ -15,15 +17,15 @@ public class RestockResponseDto {
 
     public RestockResponseDto() {}
 
-    public RestockResponseDto(Restock restock) {
+    public RestockResponseDto(Restock restock, Function<Unit, UnitResponseDto> toUnitDto) {
         this.id = restock.getId();
-        this.user = new UserDto(restock.getUser());
+        this.user = restock.getUser() == null ? null : new UserDto(restock.getUser());
         this.note = restock.getNote();
         this.createdAt = restock.getCreatedAt().toString();
         this.items = restock
                 .getItems()
                 .stream()
-                .map(RestockItemResponseDto::new)
+                .map((i) -> new RestockItemResponseDto(i, toUnitDto.apply(i.getUnit())))
                 .toList();
     }
 

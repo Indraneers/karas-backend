@@ -167,6 +167,7 @@ public class UnitControllerTests {
     @Test
     void createUnit_shouldReturnNewUnit_status200() throws Exception {
         UnitRequestDto unitRequestDto = new UnitRequestDto();
+        unitRequestDto.setToBaseUnit(1000);
 
         unitRequestDto.setName("1L");
         unitRequestDto.setProductId(this.productRequestDto.getId());
@@ -248,6 +249,7 @@ public class UnitControllerTests {
     @Test
     void updateUnit_ShouldUpdateProduct_status200() throws Exception {
         UnitRequestDto unitRequestDto = new UnitRequestDto();
+        unitRequestDto.setToBaseUnit(1000);
 
         unitRequestDto.setName("1L");
         unitRequestDto.setProductId(this.productRequestDto.getId());
@@ -309,7 +311,7 @@ public class UnitControllerTests {
                 )
                 .andExpect(
                         MockMvcResultMatchers.jsonPath("$.quantity")
-                                .value((unitRequestDto.getQuantity()))
+                                .value(0) // stock is not editable here
                 );
 
         // check if unit exists in audit
@@ -342,6 +344,7 @@ public class UnitControllerTests {
     @Test
     void deleteUnit_ShouldDeleteProduct_status200() throws Exception {
         UnitRequestDto unitRequestDto = new UnitRequestDto();
+        unitRequestDto.setToBaseUnit(1000);
 
         unitRequestDto.setName("1L");
         unitRequestDto.setProductId(this.productRequestDto.getId());

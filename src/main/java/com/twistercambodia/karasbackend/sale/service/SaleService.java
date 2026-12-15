@@ -23,7 +23,6 @@ import com.twistercambodia.karasbackend.sale.specification.SaleSpecification;
 import com.twistercambodia.karasbackend.vehicle.entity.Vehicle;
 import com.twistercambodia.karasbackend.vehicle.service.VehicleService;
 import jakarta.transaction.Transactional;
-import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -33,6 +32,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -43,11 +43,9 @@ public class SaleService {
     private final VehicleService vehicleService;
     private final UnitService unitService;
     private final MaintenanceService maintenanceService;
-    private final ModelMapper modelMapper;
 
     public SaleService(
             SaleRepository saleRepository,
-            ModelMapper modelMapper,
             UserService userService,
             CustomerService customerService,
             VehicleService vehicleService,
@@ -55,7 +53,6 @@ public class SaleService {
             MaintenanceService maintenanceService
     ) {
         this.saleRepository = saleRepository;
-        this.modelMapper = modelMapper;
         this.userService = userService;
         this.customerService = customerService;
         this.vehicleService = vehicleService;
@@ -91,8 +88,10 @@ public class SaleService {
             java.util.Optional<Sale> existing = this.saleRepository.findByRequestId(requestId);
             if (existing.isPresent()) return existing.get();
         }
-        saleRequestDto.setId(null);
-        Sale sale = this.convertToSale(saleRequestDto);
+        Sale sale = new Sale();
+        sale.setDiscount(saleRequestDto.getDiscount());
+        sale.setStatus(saleRequestDto.getStatus());
+        sale.setPaymentType(saleRequestDto.getPaymentType());
 
         User user = this.userService.findByIdOrThrowError(saleRequestDto.getUserId());
         Customer customer = this.customerService.findByIdOrThrowError(saleRequestDto.getCustomerId());
@@ -109,13 +108,7 @@ public class SaleService {
         List<Item> items = new ArrayList<>();
 
         for (ItemRequestDto itemRequestDto : saleRequestDto.getItems()) {
-            Item item = this.modelMapper.map(itemRequestDto, Item.class);
-
-            Unit unit = this.unitService.findByIdOrThrowError(itemRequestDto.getUnitId());
-            item.setUnit(unit);
-
-            item.setSale(sale);
-            items.add(item);
+            items.add(toItem(itemRequestDto, sale, Set.of()));
         }
 
         sale.setItems(items);
@@ -152,6 +145,13 @@ public class SaleService {
         sale.setCreatedAt(issuedAt(saleRequestDto, sale.getCreatedAt()));
         applyMileageAndPayment(sale, vehicle, saleRequestDto);
 
+        // a choice already on this sale stays valid even if sizes were edited since
+        Set<String> oldSources = sale.getItems().stream()
+                .filter((i) -> i.getStockUnit() != null)
+                .map((i) -> i.getUnit().getId() + i.getStockUnit().getId())
+                .collect(Collectors.toSet());
+
+        lockAllStock(sale.getItems(), saleRequestDto.getItems());
         unitService.batchStockUpdate(sale.getItems(), StockUpdate.RESTOCK);
 
         sale.getItems().clear();
@@ -159,13 +159,7 @@ public class SaleService {
         List<Item> items = new ArrayList<>();
 
         for (ItemRequestDto itemRequestDto : saleRequestDto.getItems()) {
-            Item item = this.modelMapper.map(itemRequestDto, Item.class);
-
-            Unit unit = this.unitService.findByIdOrThrowError(itemRequestDto.getUnitId());
-            item.setUnit(unit);
-
-            item.setSale(sale);
-            items.add(item);
+            items.add(toItem(itemRequestDto, sale, oldSources));
         }
 
         sale.getItems().addAll(items);
@@ -266,8 +260,38 @@ public class SaleService {
         sale.setPaidAmount(dto.getStatus() == SaleStatus.HOLD ? dto.getPaidAmount() : 0);
     }
 
-    public Sale convertToSale(SaleRequestDto saleRequestDto) {
-        return this.modelMapper.map(saleRequestDto, Sale.class);
+    private Item toItem(ItemRequestDto dto, Sale sale, Set<String> knownSources) {
+        Item item = new Item();
+        item.setPrice(dto.getPrice());
+        item.setDiscount(dto.getDiscount());
+        item.setQuantity(dto.getQuantity());
+        item.setUnit(this.unitService.findByIdOrThrowError(dto.getUnitId()));
+        item.setSale(sale);
+
+        String sourceId = dto.getStockUnitId();
+        if (sourceId != null && !sourceId.isBlank() && !sourceId.equals(dto.getUnitId())) {
+            Unit unit = item.getUnit();
+            Unit source = this.unitService.findByIdOrThrowError(sourceId);
+            // Stock is counted in the base unit (litres), so a drum saved as size 1 would
+            // lose a whole drum per litre. Only a bigger size of the same product counts.
+            boolean fits = source.getProduct().getId().equals(unit.getProduct().getId())
+                    && source.getToBaseUnit() > unit.getToBaseUnit();
+            if (!fits && !knownSources.contains(unit.getId() + source.getId())) {
+                throw new BadRequestException("Stock can only come from a bigger size of the same product");
+            }
+            item.setStockUnit(source);
+        }
+        return item;
+    }
+
+    /** Old and new lines in one go, so two edits at once can't wait on each other forever. */
+    private void lockAllStock(List<Item> before, List<ItemRequestDto> after) {
+        List<Unit> units = new ArrayList<>(before.stream().map(Item::getStockSource).toList());
+        for (ItemRequestDto dto : after) {
+            String id = dto.getStockUnitId() == null || dto.getStockUnitId().isBlank() ? dto.getUnitId() : dto.getStockUnitId();
+            units.add(this.unitService.findByIdOrThrowError(id));
+        }
+        this.unitService.lockStock(units);
     }
 
     public static Long extractNumber(String formattedId) {

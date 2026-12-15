@@ -24,6 +24,10 @@ public class Restock {
     @Column(columnDefinition = "text")
     private String note;
 
+    /** Client-made id; a retry with the same one returns this restock. */
+    @Column(length = 64, unique = true)
+    private String requestId;
+
     @Column(nullable = false)
     private Instant createdAt;
 
@@ -60,6 +64,14 @@ public class Restock {
 
     public void setNote(String note) {
         this.note = note;
+    }
+
+    public String getRequestId() {
+        return requestId;
+    }
+
+    public void setRequestId(String requestId) {
+        this.requestId = requestId;
     }
 
     public Instant getCreatedAt() {

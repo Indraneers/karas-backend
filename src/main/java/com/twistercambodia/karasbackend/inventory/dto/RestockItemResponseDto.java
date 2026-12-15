@@ -1,52 +1,41 @@
 package com.twistercambodia.karasbackend.inventory.dto;
 
-import com.twistercambodia.karasbackend.inventory.entity.Restock;
 import com.twistercambodia.karasbackend.inventory.entity.RestockItem;
 import com.twistercambodia.karasbackend.inventory.enums.StockUpdate;
 
 public class RestockItemResponseDto {
-    private String id;
-    private UnitRequestDto unit;
-    private int quantity;
-    private StockUpdate stockUpdate;
+    private final String id;
+    private final UnitResponseDto unit;
+    private final int quantity;
+    private final StockUpdate status;
+    private final Long stockBefore;
 
-    public RestockItemResponseDto() {}
-    public RestockItemResponseDto(RestockItem restockItem) {
+    public RestockItemResponseDto(RestockItem restockItem, UnitResponseDto unit) {
         this.id = restockItem.getId();
-        this.unit = new UnitRequestDto(restockItem.getUnit());
+        this.unit = unit;
         this.quantity = restockItem.getQuantity();
-        this.stockUpdate = restockItem.getStatus();
+        this.status = restockItem.getStatus();
+        this.stockBefore = restockItem.getStockBefore();
     }
 
     public String getId() {
         return id;
     }
 
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public UnitRequestDto getUnit() {
+    public UnitResponseDto getUnit() {
         return unit;
-    }
-
-    public void setUnit(UnitRequestDto unit) {
-        this.unit = unit;
     }
 
     public int getQuantity() {
         return quantity;
     }
 
-    public void setQuantity(int quantity) {
-        this.quantity = quantity;
+    public StockUpdate getStatus() {
+        return status;
     }
 
-    public StockUpdate getStockUpdate() {
-        return stockUpdate;
-    }
-
-    public void setStockUpdate(StockUpdate stockUpdate) {
-        this.stockUpdate = stockUpdate;
+    /** Stock before this line was applied; null on rows saved before it was recorded. */
+    public Long getStockBefore() {
+        return stockBefore;
     }
 }

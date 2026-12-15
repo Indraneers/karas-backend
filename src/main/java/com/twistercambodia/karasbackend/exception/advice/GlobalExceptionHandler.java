@@ -1,6 +1,7 @@
 package com.twistercambodia.karasbackend.exception.advice;
 
 import com.twistercambodia.karasbackend.exception.exceptions.BadRequestException;
+import com.twistercambodia.karasbackend.exception.exceptions.ConflictException;
 import com.twistercambodia.karasbackend.exception.exceptions.NotFoundException;
 import com.twistercambodia.karasbackend.exception.dto.ExceptionResponse;
 import com.twistercambodia.karasbackend.exception.dto.ExceptionType;
@@ -79,6 +80,18 @@ public class GlobalExceptionHandler {
                 HttpStatus.BAD_REQUEST.value(),
                 ExceptionType.InvalidVariableUnit,
                 "Bad request with message: " + exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(value = ConflictException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ExceptionResponse handleConflict(ConflictException exception) {
+        this.logger.error("Throwing ConflictException with message={}", exception.getMessage());
+
+        return new ExceptionResponse(
+                HttpStatus.CONFLICT.value(),
+                ExceptionType.Conflict,
+                exception.getMessage()
         );
     }
 

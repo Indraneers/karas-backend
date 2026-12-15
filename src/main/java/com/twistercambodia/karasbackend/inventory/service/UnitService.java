@@ -1,6 +1,7 @@
 package com.twistercambodia.karasbackend.inventory.service;
 
 import com.twistercambodia.karasbackend.exception.exceptions.BadRequestException;
+import com.twistercambodia.karasbackend.exception.exceptions.ConflictException;
 import com.twistercambodia.karasbackend.exception.exceptions.NotFoundException;
 import com.twistercambodia.karasbackend.inventory.dto.UnitRequestDto;
 import com.twistercambodia.karasbackend.inventory.dto.UnitResponseDto;
@@ -12,6 +13,7 @@ import com.twistercambodia.karasbackend.inventory.exception.InvalidVariableUnit;
 import com.twistercambodia.karasbackend.inventory.repository.UnitRepository;
 import com.twistercambodia.karasbackend.sale.entity.Item;
 import com.twistercambodia.karasbackend.storage.service.StorageService;
+import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
@@ -23,6 +25,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -33,16 +36,19 @@ public class UnitService {
     private final ProductService productService;
     private final ModelMapper modelMapper;
     private final StorageService storageService;
+    private final EntityManager entityManager;
 
     public UnitService(
             UnitRepository unitRepository,
             ProductService productService,
             ModelMapper modelMapper,
-            StorageService storageService) {
+            StorageService storageService,
+            EntityManager entityManager) {
         this.unitRepository = unitRepository;
         this.productService = productService;
         this.modelMapper = modelMapper;
         this.storageService = storageService;
+        this.entityManager = entityManager;
     }
 
     public Page<Unit> findAll(String query, String productId, int page) {
@@ -111,11 +117,17 @@ public class UnitService {
         return unit;
     }
 
+    /**
+     * Name, price, size and picture. Stock is never taken from here: the form only
+     * knows the number it loaded, and sales may have been made since. Stock changes
+     * through sales and restocks.
+     */
+    @Transactional(rollbackOn = Exception.class)
     public Unit update(String id, UnitRequestDto unitRequestDto, MultipartFile image) throws RuntimeException, IOException {
         Unit unit = findByIdOrThrowError(id);
         Product product = this.productService.findByIdOrThrowError(unitRequestDto.getProductId());
 
-        boolean isInvalidToBaseUnit = unitRequestDto.getToBaseUnit() == 0;
+        boolean isInvalidToBaseUnit = unitRequestDto.getToBaseUnit() <= 0;
         boolean invalidVariableUnit =
                 product.isVariable()
                         && isInvalidToBaseUnit;
@@ -128,27 +140,50 @@ public class UnitService {
             throw new BadRequestException("Invalid to base unit field, it must be greater than 0");
         }
 
-        unit.setName(unitRequestDto.getName());
-        unit.setQuantity(unitRequestDto.getQuantity());
-        unit.setPrice(unitRequestDto.getPrice());
-        unit.setToBaseUnit(unitRequestDto.getToBaseUnit());
-        unit.setProduct(product);
-        unit.setUpdatedAt(Instant.now());
-
+        String img = unit.getImg();
         if (image != null) {
             String ext = storageService.getExtension(image.getOriginalFilename());
-            String oldExt = storageService.getExtension(unit.getImg());
+            String oldExt = storageService.getExtension(img);
             if (oldExt != null && !oldExt.isEmpty() && !ext.equals(oldExt)) {
-                deleteUnitIcon(unit.getImg());
+                deleteUnitIcon(img);
             }
-            unit.setImg(uploadUnitImg(unit.getId(), ext, image.getInputStream()));
+            img = uploadUnitImg(unit.getId(), ext, image.getInputStream());
         }
+
+        lockStock(List.of(unit));
+        resize(unit, unitRequestDto.getToBaseUnit());
+        unit.setName(unitRequestDto.getName());
+        unit.setPrice(unitRequestDto.getPrice());
+        unit.setProduct(product);
+        unit.setImg(img);
+        unit.setUpdatedAt(Instant.now());
 
         return this.unitRepository.save(unit);
     }
 
+    /**
+     * Correcting a size (a drum saved as 1 becomes 208 L) keeps the number of packs:
+     * 5 drums stay 5 drums, in stock and in history. Sales of variable products are
+     * priced per litre, so their litres stay as they were and old totals don't move.
+     */
+    private void resize(Unit unit, long newSize) {
+        long oldSize = unit.getToBaseUnit() > 0 ? unit.getToBaseUnit() : 1000;
+        if (oldSize != newSize) {
+            unit.setQuantity(Math.round((double) unit.getQuantity() * newSize / oldSize));
+            unitRepository.rescaleRestocks(unit.getId(), oldSize, newSize);
+            if (!unit.getProduct().isVariable()) {
+                unitRepository.rescaleSales(unit.getId(), oldSize, newSize);
+            }
+        }
+        unit.setToBaseUnit(newSize);
+    }
+
+    @Transactional
     public Unit delete(String id) throws RuntimeException {
         Unit unit = this.findByIdOrThrowError(id);
+        if (unitRepository.countSales(id) > 0 || unitRepository.countRestocks(id) > 0) {
+            throw new ConflictException("This size has sales or restocks, so it can't be deleted");
+        }
         this.unitRepository.delete(unit);
 
         if (unit.getImg() != null && !unit.getImg().isEmpty()) {
@@ -205,38 +240,37 @@ public class UnitService {
         return filename;
     }
 
-    public void batchStockUpdate(List<Item> items, StockUpdate stockUpdate) {
-        List<Unit> batchUnit = items
-                .stream()
-                .map((i) -> stockUpdate(i.getUnit(), i.getQuantity(), stockUpdate))
-                .toList();
+    /**
+     * Call before changing stock: holds the rows so another till waits its turn, and
+     * rereads them so the change lands on the current number. Needs a transaction.
+     */
+    public void lockStock(Collection<Unit> units) {
+        List<String> ids = units.stream().map(Unit::getId).distinct().sorted().toList();
+        if (ids.isEmpty()) return;
+        entityManager.flush();
+        unitRepository.lockByIds(ids);
+        ids.forEach((id) -> entityManager.refresh(entityManager.find(Unit.class, id)));
+    }
 
-        this.unitRepository.saveAll(batchUnit);
+    public void batchStockUpdate(List<Item> items, StockUpdate stockUpdate) {
+        lockStock(items.stream().map(Item::getStockSource).toList());
+        items.forEach((i) -> stockUpdate(i.getStockSource(), i.getQuantity(), stockUpdate));
     }
 
     public void batchStockUpdate(List<RestockItem> restockItems) {
-        List<Unit> batchUnit = restockItems
-                .stream()
-                .map((i) -> stockUpdate(i.getUnit(), i.getQuantity(), i.getStatus()))
-                .toList();
-
-        this.unitRepository.saveAll(batchUnit);
+        lockStock(restockItems.stream().map(RestockItem::getUnit).toList());
+        for (RestockItem i : restockItems) {
+            i.setStockBefore(i.getUnit().getQuantity());
+            stockUpdate(i.getUnit(), i.getQuantity(), i.getStatus());
+        }
     }
 
-    public Unit stockUpdate(Unit unit, int quantity, StockUpdate stockUpdate) {
-        // 1. check if stock update is restock
-        if (stockUpdate == StockUpdate.RESTOCK) {
-            // 2. if it is, add the quantity to the unit and update it
-            unit.setQuantity(
-                    unit.getQuantity() + quantity
-            );
-        } else {
-            unit.setQuantity(
-                    unit.getQuantity() - quantity
-            );
-        }
-
-        return unit;
+    private void stockUpdate(Unit unit, int quantity, StockUpdate stockUpdate) {
+        unit.setQuantity(switch (stockUpdate) {
+            case RESTOCK -> unit.getQuantity() + quantity;
+            case COUNT -> quantity;
+            case SALE, DEDUCT, LOST -> unit.getQuantity() - quantity;
+        });
     }
 
     public void deleteUnitIcon(String filename) {
