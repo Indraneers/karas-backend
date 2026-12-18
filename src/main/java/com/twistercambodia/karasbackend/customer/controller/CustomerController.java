@@ -56,8 +56,9 @@ public class CustomerController {
             @RequestParam(value = "q", required = false) String q,
             @RequestParam(value = "page", required = true) int page
     ) {
-        return this.customerService.findAll(q, page)
-                .map(customerService::convertToCustomerDto);
+        return this.customerService.withOwed(
+                this.customerService.findAll(q, page).map(customerService::convertToCustomerDto)
+        );
     }
 
     @GetMapping("{id}/sales")
@@ -73,9 +74,9 @@ public class CustomerController {
 
     @GetMapping("{id}")
     public CustomerDto getCustomer(@PathVariable("id") String id) throws IOException {
-        return this.customerService.convertToCustomerDto(
+        return this.customerService.withOwed(this.customerService.convertToCustomerDto(
                 this.customerService.findByIdOrThrowError((id))
-        );
+        ));
     }
 
     @GetMapping("{id}/vehicles")

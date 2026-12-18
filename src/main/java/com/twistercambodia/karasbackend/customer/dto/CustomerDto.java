@@ -14,6 +14,9 @@ public class CustomerDto {
     private String note;
     private String address;
     private String contact;
+    /** Cents still owed on held sales. Only on customer endpoints; null elsewhere. */
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private Long owed;
 
 //    private Set<VehicleDto> vehicles;
 
@@ -67,6 +70,14 @@ public class CustomerDto {
 
     public void setAddress(String address) {
         this.address = address;
+    }
+
+    public Long getOwed() {
+        return owed;
+    }
+
+    public void setOwed(Long owed) {
+        this.owed = owed;
     }
 
     public String getContact() {

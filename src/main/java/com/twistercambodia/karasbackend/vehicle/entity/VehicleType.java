@@ -4,6 +4,7 @@ public enum VehicleType {
     MOTORBIKE,
     TUK_TUK,
     PASSENGER_CAR,
+    PICKUP,
     COMMERCIAL_VEHICLE,
     OTHER
 }

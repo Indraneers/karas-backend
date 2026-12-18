@@ -4,6 +4,10 @@ import com.twistercambodia.karasbackend.customer.dto.CustomerDto;
 import com.twistercambodia.karasbackend.customer.entity.Customer;
 import com.twistercambodia.karasbackend.customer.repository.CustomerRepository;
 import com.twistercambodia.karasbackend.exception.exceptions.NotFoundException;
+import com.twistercambodia.karasbackend.sale.entity.Sale;
+import com.twistercambodia.karasbackend.sale.entity.SaleStatus;
+import com.twistercambodia.karasbackend.sale.repository.SaleRepository;
+import com.twistercambodia.karasbackend.sale.service.SaleBalance;
 import org.modelmapper.ModelMapper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -18,10 +22,32 @@ import java.util.stream.Collectors;
 public class CustomerService {
     private final CustomerRepository customerRepository;
     private final ModelMapper modelMapper;
+    private final SaleRepository saleRepository;
 
-    public CustomerService(CustomerRepository customerRepository, ModelMapper modelMapper) {
+    public CustomerService(CustomerRepository customerRepository, ModelMapper modelMapper, SaleRepository saleRepository) {
         this.customerRepository = customerRepository;
         this.modelMapper = modelMapper;
+        this.saleRepository = saleRepository;
+    }
+
+    /** Fills in what each customer still owes across their held sales (cents). */
+    public <T extends Iterable<CustomerDto>> T withOwed(T customers) {
+        java.util.Map<String, CustomerDto> byId = new java.util.HashMap<>();
+        for (CustomerDto c : customers) {
+            c.setOwed(0L);
+            if (c.getId() != null) byId.put(c.getId(), c);
+        }
+        if (byId.isEmpty()) return customers;
+        for (Sale sale : saleRepository.findByCustomer_IdInAndStatus(byId.keySet(), SaleStatus.HOLD)) {
+            CustomerDto c = byId.get(sale.getCustomer().getId());
+            c.setOwed(c.getOwed() + SaleBalance.owed(sale));
+        }
+        return customers;
+    }
+
+    public CustomerDto withOwed(CustomerDto customer) {
+        withOwed(List.of(customer));
+        return customer;
     }
 
     public Page<Customer> findAll(String query, int page) {

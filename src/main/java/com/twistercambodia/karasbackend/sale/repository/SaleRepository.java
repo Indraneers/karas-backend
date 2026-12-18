@@ -20,6 +20,9 @@ public interface SaleRepository extends CrudRepository<Sale, Long>, JpaSpecifica
 
     java.util.Optional<Sale> findByRequestId(String requestId);
 
+    /** Held sales of these customers, for what each still owes. */
+    List<Sale> findByCustomer_IdInAndStatus(java.util.Collection<String> customerIds, com.twistercambodia.karasbackend.sale.entity.SaleStatus status);
+
     /** Newest other sale of this vehicle that carries an odometer reading. */
     java.util.Optional<Sale> findFirstByVehicleIdAndMileageIsNotNullAndIdNotOrderByCreatedAtDesc(String vehicleId, Long excludeSaleId);
 

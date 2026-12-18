@@ -329,6 +329,43 @@ public class SaleWorkflowIntegrationTest {
     }
 
     @Test
+    public void getCustomer_owedSumsHeldBalances_status200() throws Exception {
+        // 2 x $1.00 oil + $5.00 labour = $7.00, $1.50 down -> owes $5.50
+        SaleRequestDto withDeposit = saleRequest(item(oilUnitId, 2));
+        withDeposit.setMaintenance(maintenance(70000, service(tireServiceId, 500)));
+        withDeposit.setStatus(SaleStatus.HOLD);
+        withDeposit.setPaidAmount(150);
+        String depositId = createSale(withDeposit);
+
+        // nothing down -> owes the whole $1.00
+        SaleRequestDto nothingDown = saleRequest(item(filterUnitId, 1));
+        nothingDown.setStatus(SaleStatus.HOLD);
+        createSale(nothingDown);
+
+        // paid sales and other customers' debts don't count
+        createSale(saleRequest(item(oilUnitId, 5)));
+        CustomerDto other = new CustomerDto();
+        other.setName("Someone Else");
+        String otherId = postJson("/customers", other);
+        other.setId(otherId);
+        SaleRequestDto theirs = saleRequest(item(oilUnitId, 9));
+        theirs.setCustomerId(otherId);
+        theirs.setVehicleId(createVehicle(other, "Honda Dream", "1B-0001"));
+        theirs.setStatus(SaleStatus.HOLD);
+        createSale(theirs);
+
+        perform(get("/customers/" + customerId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.owed").value(650));
+
+        perform(put("/sales/pay/" + depositId)).andExpect(status().isOk());
+        perform(get("/customers/" + customerId)).andExpect(jsonPath("$.owed").value(100));
+
+        // sales embed the customer without an owed figure
+        perform(get("/sales/" + depositId)).andExpect(jsonPath("$.customer.owed").doesNotExist());
+    }
+
+    @Test
     public void createSale_withIssuedDate_keepsItAndRejectsFuture_status200() throws Exception {
         String issued = "2026-03-01T03:00:00Z";
         SaleRequestDto backdated = saleRequest(item(oilUnitId, 1));
