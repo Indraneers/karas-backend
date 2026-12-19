@@ -19,7 +19,7 @@ public class SubcategoryResponseDto {
     public SubcategoryResponseDto() {}
 
     public SubcategoryResponseDto(Subcategory subcategory) {
-        ModelMapper mapper = new ModelMapper();
+        ModelMapper mapper = com.twistercambodia.karasbackend.configuration.SharedMapper.INSTANCE;
         this.id = subcategory.getId();
         this.name = subcategory.getName();
         this.category = new CategoryDto(subcategory.getCategory());

@@ -32,7 +32,7 @@ public class SaleResponseDto {
     public SaleResponseDto() {}
 
     public SaleResponseDto(Sale sale) {
-        ModelMapper mapper = new ModelMapper();
+        ModelMapper mapper = com.twistercambodia.karasbackend.configuration.SharedMapper.INSTANCE;
         this.id = sale.getFormattedId();
         this.createdAt = sale.getCreatedAt().toString();
         this.updatedAt = sale.getUpdatedAt().toString();

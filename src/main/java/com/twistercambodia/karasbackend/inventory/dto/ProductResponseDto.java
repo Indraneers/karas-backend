@@ -15,7 +15,7 @@ public class ProductResponseDto {
 
     public ProductResponseDto() {}
     public ProductResponseDto(Product product) {
-        ModelMapper mapper = new ModelMapper();
+        ModelMapper mapper = com.twistercambodia.karasbackend.configuration.SharedMapper.INSTANCE;
         this.id = product.getId();
         this.name = product.getName();
         this.identifier = product.getIdentifier();

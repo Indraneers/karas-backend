@@ -18,7 +18,7 @@ public class UnitResponseDto {
     public UnitResponseDto() {}
 
     public UnitResponseDto(Unit unit) {
-        ModelMapper mapper = new ModelMapper();
+        ModelMapper mapper = com.twistercambodia.karasbackend.configuration.SharedMapper.INSTANCE;
         this.id = unit.getId();
         this.name = unit.getName();
         this.quantity = unit.getQuantity();

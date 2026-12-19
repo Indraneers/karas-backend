@@ -19,7 +19,7 @@ public class MaintenanceDto {
     public MaintenanceDto() {}
 
     public MaintenanceDto(Maintenance maintenance) {
-        ModelMapper mapper = new ModelMapper();
+        ModelMapper mapper = com.twistercambodia.karasbackend.configuration.SharedMapper.INSTANCE;
         this.id = maintenance.getId();
         this.saleId = maintenance.getSale().getId();
         this.vehicleId = maintenance.getVehicle().getId();

@@ -17,7 +17,7 @@ public class CategoryDto {
     public CategoryDto() {}
 
     public CategoryDto(Category category) {
-        ModelMapper mapper = new ModelMapper();
+        ModelMapper mapper = com.twistercambodia.karasbackend.configuration.SharedMapper.INSTANCE;
         this.id = category.getId();;
         this.name = category.getName();
         this.subcategories =
