@@ -229,6 +229,26 @@ public class SaleWorkflowIntegrationTest {
     }
 
     @Test
+    public void restoreSale_shouldBringBackSameNumberAndTakeStockAgain_status200() throws Exception {
+        String saleId = createSale(saleRequest(item(oilUnitId, 7)));
+        perform(delete("/sales/" + saleId)).andExpect(status().isOk());
+        assertUnitQuantity(oilUnitId, START_QUANTITY);
+
+        perform(post("/sales/" + saleId + "/restore"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(saleId))
+                .andExpect(jsonPath("$.deletedAt").value(nullValue()));
+
+        assertUnitQuantity(oilUnitId, START_QUANTITY - 7);
+        perform(get("/sales/" + saleId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(1)));
+
+        // a live sale can't be restored twice
+        perform(post("/sales/" + saleId + "/restore")).andExpect(status().isNotFound());
+    }
+
+    @Test
     public void paySale_shouldMarkPaidWithoutChangingStock_status200() throws Exception {
         SaleRequestDto request = saleRequest(item(oilUnitId, 5));
         request.setStatus(SaleStatus.HOLD);

@@ -194,7 +194,12 @@ public class UnitService {
     }
 
     public UnitResponseDto convertToUnitDto(Unit unit) {
-        UnitResponseDto unitDto = new UnitResponseDto(unit);
+        return signImages(new UnitResponseDto(unit));
+    }
+
+    /** Swaps stored picture paths for links the browser can open (an hour). */
+    public UnitResponseDto signImages(UnitResponseDto unitDto) {
+        if (unitDto == null) return null;
         if (unitDto.getImg() != null && !unitDto.getImg().isEmpty()) {
             unitDto.setImg(
                     storageService.generatePresignedUrl(

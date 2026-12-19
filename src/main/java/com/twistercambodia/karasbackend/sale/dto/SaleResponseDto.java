@@ -54,6 +54,17 @@ public class SaleResponseDto {
         this.paymentType = sale.getPaymentType();
         this.mileage = sale.getMileage();
         this.paidAmount = sale.getPaidAmount();
+        this.deletedAt = sale.getDeletedAt() == null ? null : sale.getDeletedAt().toString();
+    }
+
+    private String deletedAt;
+
+    public String getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(String deletedAt) {
+        this.deletedAt = deletedAt;
     }
 
     public String getId() {

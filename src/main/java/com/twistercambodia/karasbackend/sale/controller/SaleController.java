@@ -73,6 +73,41 @@ public class SaleController {
                 .map(saleService::convertToSaleResponseDto);
     }
 
+    /** Deleted sales, for the restore list. Declared before {id} so "deleted" isn't read as an id. */
+    @GetMapping("deleted")
+    public Page<SaleResponseDto> getDeletedSales(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "10") int size,
+            @RequestParam(required = false) String q
+    ) {
+        return this.saleService.findDeleted(q, page, size).map(saleService::convertToSaleResponseDto);
+    }
+
+    @PostMapping("{id}/restore")
+    public SaleResponseDto restoreSale(
+            @PathVariable("id") String id,
+            @AuthenticationPrincipal Jwt jwt
+    ) throws Exception {
+        Sale sale = this.saleService.restore(id);
+        this.logger.info("Restoring Sale={}", sale);
+        SaleResponseDto saleResponseDto = this.saleService.convertToSaleResponseDto(sale);
+
+        AuditDTO auditDTO = new AuditDTO();
+        auditDTO.setOldValue(null);
+        auditDTO.setNewValue(objectMapper.writeValueAsString(saleResponseDto));
+        auditDTO.setName("Sale Restore");
+        auditDTO.setResourceName(getSaleResourceName(sale));
+        auditDTO.setRequestUrl("/sales/" + id + "/restore");
+        auditDTO.setService(ServiceEnum.SALE);
+        auditDTO.setHttpMethod(HttpMethod.POST);
+        User user = new User();
+        user.setId(jwt.getSubject());
+        auditDTO.setUser(user);
+        this.auditService.create(auditDTO);
+
+        return saleResponseDto;
+    }
+
     @GetMapping("{id}")
     public SaleResponseDto getSaleById(
             @PathVariable("id") String id

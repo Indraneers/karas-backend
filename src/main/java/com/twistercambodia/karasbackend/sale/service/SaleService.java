@@ -195,20 +195,54 @@ public class SaleService {
     @Transactional
     public Sale delete(String id) throws Exception {
         Sale sale = this.findByIdOrThrowException(id);
+        // soft: the stock goes back on the shelf, the row and its number stay for a restore
         unitService.batchStockUpdate(sale.getItems(), StockUpdate.RESTOCK);
-        this.saleRepository.delete(sale);
-        return sale;
+        sale.setDeletedAt(Instant.now());
+        return this.saleRepository.save(sale);
+    }
+
+    public Page<Sale> findDeleted(String q, int page, int size) {
+        String text = q == null ? "" : q.trim();
+        String plain = text.replaceAll("[^a-zA-Z0-9]", "");
+        String digits = text.replaceAll("\\D", "");
+        long num = digits.isEmpty() || digits.length() > 12 ? -1 : Long.parseLong(digits);
+        return this.saleRepository.findDeleted(
+                "%" + text + "%",
+                plain.isEmpty() ? "" : "%" + plain + "%",
+                num,
+                PageRequest.of(page, Math.max(1, Math.min(size, 100)))
+        );
+    }
+
+    /** Back under the same number; its stock is taken off the shelf again. */
+    @Transactional
+    public Sale restore(String id) {
+        Sale sale = this.saleRepository.findDeletedById(extractNumber(id)).orElseThrow(
+                () -> new NotFoundException("No deleted sale with ID=" + id)
+        );
+        lockAllStock(sale.getItems(), List.of());
+        unitService.batchStockUpdate(sale.getItems(), StockUpdate.SALE);
+        sale.setDeletedAt(null);
+        return this.saleRepository.save(sale);
     }
 
     public List<SaleResponseDto> convertToSaleResponseDto(List<Sale> sales) {
         return sales
                 .stream()
-                .map(SaleResponseDto::new)
+                .map(this::convertToSaleResponseDto)
                 .collect(Collectors.toList());
     }
 
     public SaleResponseDto convertToSaleResponseDto(Sale sale) {
-        return new SaleResponseDto(sale);
+        SaleResponseDto dto = new SaleResponseDto(sale);
+        // sale lines show the product picture too, so their paths need signing like the catalogue's
+        if (dto.getItems() != null) {
+            dto.getItems().forEach((i) -> {
+                unitService.signImages(i.getUnit());
+                unitService.signImages(i.getStockUnit());
+            });
+        }
+        return dto;
     }
 
     /**

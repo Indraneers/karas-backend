@@ -20,6 +20,28 @@ public interface SaleRepository extends CrudRepository<Sale, Long>, JpaSpecifica
 
     java.util.Optional<Sale> findByRequestId(String requestId);
 
+    /** Deleted sales, newest deletion first. Native: the entity's restriction hides them from JPQL. */
+    // q: customer name, plate (spaces and dashes ignored), make/model, or invoice number
+    String DELETED_WHERE = """
+            FROM sale s
+            LEFT JOIN customer c ON c.id = s.customer_id
+            LEFT JOIN vehicle v ON v.id = s.vehicle_id
+            WHERE s.deleted_at IS NOT NULL
+              AND (:like = '%%'
+                OR c.name ILIKE :like
+                OR v.make_and_model ILIKE :like
+                OR regexp_replace(coalesce(v.plate_number, ''), '[^a-zA-Z0-9]', '', 'g') ILIKE :plain
+                OR s.id = :num)
+            """;
+
+    @Query(value = "SELECT s.* " + DELETED_WHERE + " ORDER BY s.deleted_at DESC, s.id DESC",
+            countQuery = "SELECT count(*) " + DELETED_WHERE,
+            nativeQuery = true)
+    Page<Sale> findDeleted(@Param("like") String like, @Param("plain") String plain, @Param("num") long num, Pageable pageable);
+
+    @Query(value = "SELECT * FROM sale WHERE id = :id AND deleted_at IS NOT NULL", nativeQuery = true)
+    java.util.Optional<Sale> findDeletedById(@Param("id") Long id);
+
     /** Held sales of these customers, for what each still owes. */
     List<Sale> findByCustomer_IdInAndStatus(java.util.Collection<String> customerIds, com.twistercambodia.karasbackend.sale.entity.SaleStatus status);
 

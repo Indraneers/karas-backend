@@ -5,6 +5,7 @@ import com.twistercambodia.karasbackend.customer.entity.Customer;
 import com.twistercambodia.karasbackend.maintenance.entity.Maintenance;
 import com.twistercambodia.karasbackend.vehicle.entity.Vehicle;
 import jakarta.persistence.*;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.time.Instant;
 import java.time.Instant;
@@ -13,6 +14,8 @@ import java.util.List;
 
 @Entity
 @Table(name = "sale")
+// a deleted sale stays in the table (and keeps its number) until restored; every query skips it
+@SQLRestriction("deleted_at IS NULL")
 public class Sale {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -23,6 +26,9 @@ public class Sale {
 
     @Column
     private Instant dueAt;
+
+    @Column
+    private Instant deletedAt;
 
     @Column
     private int discount;
@@ -216,5 +222,13 @@ public class Sale {
 
     public void setPaidAmount(int paidAmount) {
         this.paidAmount = paidAmount;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
+    }
+
+    public void setDeletedAt(Instant deletedAt) {
+        this.deletedAt = deletedAt;
     }
 }
