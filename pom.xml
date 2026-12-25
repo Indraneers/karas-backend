@@ -28,6 +28,7 @@
     </scm>
     <properties>
         <java.version>25</java.version>
+        <tomcat.version>11.0.30</tomcat.version>
     </properties>
     <!--	minio 8.6.0 is the latest 8.x and pins vulnerable versions of these; bump them until a newer 8.x ships	-->
     <dependencyManagement>
