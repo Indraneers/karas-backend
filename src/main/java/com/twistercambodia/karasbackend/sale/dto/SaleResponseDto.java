@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 
 public class SaleResponseDto {
     private String id;
+    private String invoiceNumber;
     private String createdAt;
     private String updatedAt;
     private String dueAt;
@@ -32,6 +33,7 @@ public class SaleResponseDto {
     public SaleResponseDto(Sale sale) {
         ModelMapper mapper = new ModelMapper();
         this.id = sale.getFormattedId();
+        this.invoiceNumber = sale.getFormattedInvoiceNumber();
         this.createdAt = sale.getCreatedAt().toString();
         this.updatedAt = sale.getUpdatedAt().toString();
         this.dueAt = sale.getDueAt().toString();
@@ -58,6 +60,14 @@ public class SaleResponseDto {
 
     public void setId(String id) {
         this.id = id;
+    }
+
+    public String getInvoiceNumber() {
+        return invoiceNumber;
+    }
+
+    public void setInvoiceNumber(String invoiceNumber) {
+        this.invoiceNumber = invoiceNumber;
     }
 
     public String getCreatedAt() {

@@ -41,6 +41,7 @@ public class SaleService {
     private final VehicleService vehicleService;
     private final UnitService unitService;
     private final MaintenanceService maintenanceService;
+    private final InvoiceNumberService invoiceNumberService;
     private final ModelMapper modelMapper;
 
     public SaleService(
@@ -50,7 +51,8 @@ public class SaleService {
             CustomerService customerService,
             VehicleService vehicleService,
             UnitService unitService,
-            MaintenanceService maintenanceService
+            MaintenanceService maintenanceService,
+            InvoiceNumberService invoiceNumberService
     ) {
         this.saleRepository = saleRepository;
         this.modelMapper = modelMapper;
@@ -59,6 +61,7 @@ public class SaleService {
         this.vehicleService = vehicleService;
         this.unitService = unitService;
         this.maintenanceService = maintenanceService;
+        this.invoiceNumberService = invoiceNumberService;
     }
 
     public Page<Sale> findAll(SaleFilter saleFilter, int page) {
@@ -89,6 +92,7 @@ public class SaleService {
         sale.setCustomer(customer);
         sale.setVehicle(vehicle);
         sale.setCreatedAt(Instant.now());
+        sale.setInvoiceNumber(this.invoiceNumberService.next(sale.getCreatedAt()));
 
         List<Item> items = new ArrayList<>();
 

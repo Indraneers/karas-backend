@@ -53,12 +53,24 @@ public class Sale {
 
     private Instant updatedAt;
 
+    // restarts every month; null on sales made before that began
+    @Column(updatable = false)
+    private Long invoiceNumber;
+
     public Long getId() {
         return id;
     }
 
     public String getFormattedId() {
         return String.format("GR-%08d", id);
+    }
+
+    public String getFormattedInvoiceNumber() {
+        return invoiceNumber == null ? getFormattedId() : String.format("GR-%08d", invoiceNumber);
+    }
+
+    public void setInvoiceNumber(Long invoiceNumber) {
+        this.invoiceNumber = invoiceNumber;
     }
 
     public void setId(Long id) {
